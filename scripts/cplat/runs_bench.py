@@ -14,10 +14,14 @@ import os
 import re
 import shutil
 import subprocess
+import time
+from dataclasses import dataclass
 from pathlib import Path
 
+import bench_trials
 import model
 import runs
+import runs_bench_grade
 import runs_journey
 import runs_report
 import runs_usage
@@ -92,6 +96,7 @@ def snapshot(repo: str, clone: Path) -> dict:
             "newest_pr": _newest_pr(repo), "head": _head(clone)}
 
 
+GRADED = ("quick-task", "build", "ship")   # spec 286: graded by hidden tests on the delivered commit
 EXPECTED = {"quick-task": "open", "build": "open", "ship": "merged", "fix-rounds": "open", "explore-stop": "unchanged",
             "spec-environments": "spec", "ux-plan": "ux", "test-review": "findings"}
 FIXTURE_REPO = "local/test-review"
@@ -241,12 +246,17 @@ def result(workflow: str, repo: str, keep: dict, clone: Path | None = None, task
     if state == "spec":
         return environments_kept(keep, clone)
     try:
-        prs = json.loads(_ok(["gh", "pr", "list", "--repo", repo, "--state", state, "--json", "number", "--limit", "20"]) or "[]")
+        return None if new_pr(repo, state, keep) else f"no new {state} PR in {repo}"
     except (ValueError, RuntimeError) as e:
         return f"could not check the result: {e}"[:200]
-    new = [pr for pr in prs if isinstance(pr, dict) and isinstance(pr.get("number"), int) and pr["number"] > keep.get("newest_pr", 0)] \
+
+
+def new_pr(repo: str, state: str, keep: dict) -> int | None:
+    """The lowest PR number in `state` that is newer than the snapshot `keep`, or None. Raises ValueError or RuntimeError when gh fails."""
+    prs = json.loads(_ok(["gh", "pr", "list", "--repo", repo, "--state", state, "--json", "number", "--limit", "20"]) or "[]")
+    new = [pr["number"] for pr in prs if isinstance(pr, dict) and isinstance(pr.get("number"), int) and pr["number"] > keep.get("newest_pr", 0)] \
         if isinstance(prs, list) else []
-    return None if new else f"no new {state} PR in {repo}"
+    return min(new) if new else None
 
 
 def trusted(clone: Path) -> bool:   # tests replace this
@@ -577,16 +587,49 @@ def main(argv: list[str]) -> int:
                          "(default $CPLAT_BENCH_SYSTEM_DIR, else <state dir>/benchmark/system-ship)")
     ap.add_argument("--recall", action="store_true",
                     help="after the session run the full suite in the clone; a failing test fails the record (spec 107)")
+    ap.add_argument("--repeat", type=int, default=None, metavar="N",
+                    help="run the task N times (1 to 5), each from the reset sample, and report pass^N and pass@N (spec 286)")
+    ap.add_argument("--check-reference", action="store_true",
+                    help="quick-task, build, ship: prove the hidden tests (reference passes, unmodified sample fails); starts no session (spec 286)")
     ns = ap.parse_args(argv)
+    if ns.repeat is not None and not 1 <= ns.repeat <= 5:
+        raise PlatformError(f"--repeat takes 1 to 5 runs, not {ns.repeat}")
     if ns.model is not None:   # spec 281: refuse a bad model before any git call or clone
         settings._check(ns.model, "--model")
     if ns.workflow == "fix-rounds" and (ns.arm or ns.compare_validation):
         raise PlatformError("benchmark fix-rounds always runs its own two passes (summaries on, then off)",
                             hint="drop --arm and --compare-validation")
-    arm = load_arm(ns.arm, ns.workflow) if ns.arm else None
-    seed = load_seed(ns.workflow) if ns.workflow == "fix-rounds" else None
+    if ns.check_reference:
+        if ns.workflow not in GRADED:
+            raise PlatformError(f"benchmark {ns.workflow} has no hidden tests", hint="--check-reference is for quick-task, build and ship")
+        if ns.repeat is not None or ns.arm or ns.compare_validation:
+            raise PlatformError("--check-reference takes no --repeat, --arm or --compare-validation")
+        ok, lines = runs_bench_grade.check_reference(ns.workflow, json.loads((BENCH_DIR / "tasks.json").read_text()))
+        print("\n".join(lines))
+        return 0 if ok else 1
     tasks = json.loads((BENCH_DIR / "tasks.json").read_text())
     task = tasks["workflows"][ns.workflow]
+    if ns.repeat is None:
+        return run_once(ns, tasks, task).code
+    results = []
+    for _ in range(ns.repeat):
+        results.append(run_once(ns, tasks, task))
+    print(bench_trials.repeat_line(ns.workflow, [r.outcome for r in results], [r.tokens for r in results if r.tokens]))
+    return 0 if all(r.outcome == "done" for r in results) else 1
+
+
+@dataclass
+class RunResult:
+    run_id: str | None
+    outcome: str
+    tokens: int
+    code: int
+
+
+def run_once(ns: argparse.Namespace, tasks: dict, task: dict) -> RunResult:
+    """One benchmark run: prepare the sample, the session, the grade, the reset, the record and the printed lines."""
+    arm = load_arm(ns.arm, ns.workflow) if ns.arm else None
+    seed = load_seed(ns.workflow) if ns.workflow == "fix-rounds" else None
     fixture = load_fixture(task) if task.get("fixture") else None
     if fixture and (ns.arm or ns.compare_validation):
         raise PlatformError(f"benchmark {ns.workflow} runs on a local fixture", hint="drop --arm and --compare-validation")
@@ -641,6 +684,8 @@ def main(argv: list[str]) -> int:
         runs_usage.register(rid, mode="own", project_dir=str(runs_usage.projects_root() / transcripts.cwd_slug(clone)))
     outcome, reset, note, check = "failed", "not run", None, None
     usage, compare, fix_compare, docs = None, None, None, None
+    grade_box: dict = {}
+    since = time.time()
     try:
         if seed:   # fix-rounds: the seed goes to main like an arm, then the spec commit (none: the seed carries spec 901)
             try:
@@ -656,6 +701,14 @@ def main(argv: list[str]) -> int:
                 raise PlatformError(f"arm {ns.arm} could not be applied to {repo}: {e}") from None
 
         def one_pass(suffix: str = "") -> tuple[str, str | None]:
+            out, why = _pass(suffix)
+            if ns.workflow in GRADED:   # spec 286: a read of the hidden folder in this run's transcripts fails the run, and wins
+                seen_hidden = runs_bench_grade.exposed(clone, since)
+                if seen_hidden:
+                    return "failed", f"hidden tests exposed: {seen_hidden[0]}"
+            return out, why
+
+        def _pass(suffix: str) -> tuple[str, str | None]:
             out, why = "failed", None
             for name, prompt in steps(task):   # e.g. build: plan, then build; each its own phase, a failed step stops the run
                 runs.phase(rid, f"benchmark:{name}{suffix}")
@@ -666,6 +719,17 @@ def main(argv: list[str]) -> int:
             missing = result(ns.workflow, repo, keep, clone, task)
             if missing:
                 return "failed", missing
+            if ns.workflow in GRADED:   # spec 286: graded before the reset closes the PR
+                try:
+                    pr = new_pr(repo, EXPECTED[ns.workflow], keep)
+                except (ValueError, RuntimeError) as e:
+                    return "failed", f"could not check the result: {e}"[:200]
+                grade_box["grade"] = graded = runs_bench_grade.grade(ns.workflow, task, repo, pr or 0, EXPECTED[ns.workflow])
+                if graded.get("error"):
+                    return "failed", f"could not grade: {graded['error']}"
+                if graded.get("failing"):
+                    return "failed", runs_bench_grade.grade_line(graded)
+                out = "done"
             if ns.recall and out == "done":   # spec 107: the full suite after the session, in every pass
                 why = recall_check(clone)
                 out = "failed" if why else out
@@ -746,13 +810,16 @@ def main(argv: list[str]) -> int:
             "model_ids": (usage or {}).get("model_ids") or {"coordinator": None, "subagents": {}},
             **({"docs_step": docs} if docs else {}),
             **({"validation_compare": compare} if compare else {}),
-            **({"summary_compare": fix_compare} if fix_compare else {})}})
+            **({"summary_compare": fix_compare} if fix_compare else {}),
+            **({"grade": grade_box.get("grade")} if ns.workflow in GRADED else {})}})
     if reset == "failed":
         raise PlatformError(f"reset of sample repo {repo} failed: {note}; the benchmark record was written",
                             hint=f"cplat platform runs benchmark {ns.workflow} --reset-first")
     tokens, cost, prices = _summary(usage)
     print(f"benchmark {ns.workflow} v{task['task_version']} on {repo}@{rev[:7]}: {outcome}, {tokens} tokens, "
           f"est. USD {cost} (prices of {prices}); reset {reset}" + (f"; {check}" if check else ""))
+    if grade_box.get("grade"):
+        print(f"  {runs_bench_grade.grade_line(grade_box['grade'])}")
     print(f"plugins {runs_usage_report.plugins_label(plugin_info) if plugin_info else 'installed'}, coordinator {model}")
     if docs:
         print("  docs step: did not run" if not docs["ran"] else
@@ -763,15 +830,15 @@ def main(argv: list[str]) -> int:
                   + (", ".join(f"{c['name']} {c['decision']} ({c['rule']})" for c in p["checks"]) or "no validation section"))
         if not compare["recorded"]:
             print("  validation: no validation recorded in the change-aware pass")
-            return 1
+            return RunResult(rid, outcome, tokens, 1)
         if compare["required_missing"]:
             print("  validation: required check(s) did not run in the change-aware pass: " + ", ".join(compare["required_missing"]))
-            return 1
+            return RunResult(rid, outcome, tokens, 1)
     if fix_compare:
         for p in fix_compare["passes"]:
             print(f"  summaries {p['pass']}: {p['outcome']}, fix rounds {p['fix_rounds']}, fixing agents {p['fixing']['tokens']} tokens est. "
                   f"USD {p['fixing']['cost_usd']}, total {p['total']['tokens']} tokens est. USD {p['total']['cost_usd']}")
         if fix_compare["verdict"]:
             print(f"  summaries: {fix_compare['verdict']}")
-        return 0 if fix_compare["verdict"] is None else 1
-    return 0 if outcome == "done" else 1
+        return RunResult(rid, outcome, tokens, 0 if fix_compare["verdict"] is None else 1)
+    return RunResult(rid, outcome, tokens, 0 if outcome == "done" else 1)
