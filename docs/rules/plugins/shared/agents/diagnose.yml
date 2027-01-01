@@ -12,6 +12,6 @@ rules:
     class: hard
     hard: issue-filing-needs-consent
   - id: R6
-    text: "Run commands in the worktree, never `cd <dir> &&` or `git -C`; redo a refused read with Read or Grep and go on, because other calls still run."
+    text: "Run one plain command per call, never `cd`, `git -C`, `;`, `&&` or variables, because unattended runs refuse them; when refused, use Read or Grep."
     class: experience
     source: "#1531"

@@ -54,6 +54,14 @@ jobs:
           go-version: stable
       - name: Install copier
         run: uv tool install copier
+      - name: Empty devbox project for the install action
+        run: |
+          mkdir -p "$RUNNER_TEMP/empty-devbox"
+          echo '{"packages": []}' > "$RUNNER_TEMP/empty-devbox/devbox.json"
+      - uses: jetify-com/devbox-install-action@8c6a66ed6273138b1915457069de78cb52fe3bd7 # v0.15.0
+        with:
+          enable-cache: false
+          project-path: ${{ runner.temp }}/empty-devbox
       - name: Bump the pins
         run: uv run --with pyyaml --with ruamel.yaml scripts/bump_template_pins.py | tee "$RUNNER_TEMP/bump.log"
       - name: Open a pull request when something changed
@@ -70,7 +78,7 @@ jobs:
           git commit -s -m "chore(deps): bump template dependency pins"
           git push -u origin "$branch"
           {
-            echo "Automated by \`bump-template-pins\` (minor and patch versions only). Smoke tests build every template with the new pins."
+            echo "Automated by \`bump-template-pins\` (minor and patch versions only). Smoke tests build every template with the new pins. Every template lock is regenerated here, and \`template-install\` installs every changed template from its new lock."
             echo
             echo '```'
             cat "$RUNNER_TEMP/bump.log"
