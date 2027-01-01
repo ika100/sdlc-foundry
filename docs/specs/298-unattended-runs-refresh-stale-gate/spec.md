@@ -100,3 +100,4 @@ None.
 - 2027-01-01 answer to the stop of spec-298.1 approved by the user: "The user approved: shorten the paragraph in docs/auto-merge.md to at most 100 words without dropping a fact."
 - 2027-01-01 building
 - 2027-01-01 done
+- 2027-01-01 correction C1 approved by the user: tests/cplat/test_298_capture_gh.py (sha256 76c75182534ff8f097818eb41c882dac9b2b9b65342ef9091854e4ff3afda012)
