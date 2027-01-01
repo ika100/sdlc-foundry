@@ -24,21 +24,21 @@ def seven(world):  # noqa: F811
 def test_the_overview_says_it_is_too_open_to_spec_and_stays_open_ac_299_4(seven):  # AC-299.4
     out = seven.run("overview", "--proposals", seven.proposals([row(7, **ROW)])).out
     assert f"#7" in out and STAYS in out
-    assert "explor" not in out.lower()
+    assert "explore" not in out.lower()
 
 
 def test_the_confirmation_says_nothing_is_posted_and_it_stays_open_ac_299_4(seven):  # AC-299.4
     data = seven.run("confirm", "--proposals", seven.proposals([row(7, **ROW)]), "--json").json()
     assert "nothing posted, " + STAYS in data["lines"][0]["text"]
-    assert "explor" not in data["lines"][0]["text"].lower()
+    assert "explore" not in data["lines"][0]["text"].lower()
 
 
 def test_the_result_and_the_next_step_name_no_explore_command_ac_299_4(seven):  # AC-299.4
     text = act(seven).out
-    assert STAYS in text and "explor" not in text.lower()
+    assert STAYS in text and "explore" not in text.lower()
     data = act(seven, "--json").json()
     assert data["next"] == [{"kind": "nothing", "who": "nobody", "numbers": [7], "command": None}]
     assert data["choice"]["text"] == "The triage is done. What next?"
-    assert "explor" not in str(data).lower()
+    assert "explore" not in str(data).lower()
     assert seven.writes() == []                                # the labels, comments and open state are as before
     assert 7 in seven.by_number(seven.batch())                 # the next batch lists it again

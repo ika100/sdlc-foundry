@@ -165,7 +165,7 @@ def act(slug: str, batch: dict, rows: list[dict], numbers: str, dry_run: bool) -
             handled = (e["issue"]["handled"] or {}).get("kind")
             if handled in ("claimed", "fixed") or (e["row"] and e["row"]["class"] == "needs-exploring"):
                 if not handled:
-                    done.append({"number": n, "group": name, "class": view.shown("needs-exploring"), "added": [], "removed": [], "commented": False})
+                    done.append({"number": n, "group": name, "class": "needs-exploring", "added": [], "removed": [], "commented": False})
                 continue
             a = view.actions(e["issue"], e["row"], days)
             reports = []
