@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>From a new repo to Kubernetes, declared once.</strong><br>
-  Claude Code agents, slash commands and Copier templates that take your idea to "running in Kubernetes via GitOps".
+  An open-source AI SDLC platform: Claude Code agents, slash commands and Copier templates that take your idea to "running in Kubernetes via GitOps".
 </p>
 
 <p align="center">

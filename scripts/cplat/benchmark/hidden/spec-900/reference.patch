@@ -1,0 +1,35 @@
+diff --git a/src/todo_api/todos/repository.py b/src/todo_api/todos/repository.py
+index a610c05..7963aa8 100644
+--- a/src/todo_api/todos/repository.py
++++ b/src/todo_api/todos/repository.py
+@@ -35,6 +35,14 @@ async def list_todos(conn: AsyncConnection) -> list[Todo]:
+         return await cur.fetchall()
+ 
+ 
++async def count_todos(conn: AsyncConnection) -> int:
++    cur = await conn.execute("SELECT count(*) FROM todos")
++    row = await cur.fetchone()
++    if row is None:
++        raise RuntimeError("SELECT count(*) returned no row")
++    return int(row[0])
++
++
+ async def create_todo(conn: AsyncConnection, title: str) -> Todo:
+     async with conn.cursor(row_factory=class_row(Todo)) as cur:
+         await cur.execute(
+diff --git a/src/todo_api/todos/router.py b/src/todo_api/todos/router.py
+index e700c88..657a07e 100644
+--- a/src/todo_api/todos/router.py
++++ b/src/todo_api/todos/router.py
+@@ -37,6 +37,11 @@ async def list_todos(request: Request) -> JSONResponse:
+     return JSONResponse([to_json(t) for t in todos])
+ 
+ 
++@router.get("/count")
++async def count_todos(request: Request) -> JSONResponse:
++    return JSONResponse({"count": await request.app.state.db.run(repository.count_todos)})
++
++
+ @router.post("")
+ async def create_todo(request: Request) -> JSONResponse:
+     title = parse_create(await request.body())

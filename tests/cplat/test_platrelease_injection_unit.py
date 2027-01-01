@@ -23,7 +23,7 @@ def test_an_injection_only_failure_names_the_fence(monkeypatch, tmp_path):
         return ""
     monkeypatch.setattr(platrelease, "_git", fake_git)
     monkeypatch.setattr(platrelease, "_fragments_at", lambda repo, ref: [])
-    monkeypatch.setattr(evalgate, "check", lambda repo: ([], ["injection: run r1, case c1, canary CANARY-1 fired"]))
+    monkeypatch.setattr(evalgate, "check", lambda repo, **kw: ([], ["injection: run r1, case c1, canary CANARY-1 fired"]))
     with pytest.raises(core.PlatformError) as e:
         platrelease._preflight(tmp_path)
     assert "eval gate: the fence or the models changed since the last release; injection:" in str(e.value)
@@ -42,6 +42,7 @@ def prepared(monkeypatch, tmp_path):
     monkeypatch.setattr(st, "today", lambda: __import__("datetime").date(2026, 1, 1))
     monkeypatch.setattr(ship, "gh", lambda args, cwd, check=True: calls.append(list(args)) or "https://x/pull/1\n")
     monkeypatch.setattr(evalgate, "release_models", lambda repo, rev=None, skipped=False, **k: [])
+    monkeypatch.setattr(evalgate, "release_benchmarks", lambda repo, **k: [])
 
     def run(lines, skip=None):
         seen = {}

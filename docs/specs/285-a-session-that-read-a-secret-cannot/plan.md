@@ -1,7 +1,7 @@
 ---
 spec_id: 285-a-session-that-read-a-secret-cannot
 shape: platform
-spec_hash: e248f9d69aa9
+spec_hash: 3056aa8cd34b
 summary: A PreToolUse hook taints a session per id when it reads secret material and then refuses every publishing call (gh writes, git push, curl/wget off loopback, WebFetch, WebSearch, MCP, publishing cplat verbs) until a person runs cplat taint clear; unattended runs escalate with cause decision; fixture sequences replay in CI
 tasks:
   - id: t1

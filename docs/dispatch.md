@@ -131,12 +131,13 @@ that names `cplat dispatch`). Fix units are landed by the dispatcher itself (`cp
 
 - A unit that ends without finishing is **restarted once** in the same worktree; a second time it is `stuck` and you get a `stuck` need
   with the log path.
-- A unit that **escalates** gets the label `needs-decision` and a comment with the reason and the log path. Remove the label to let the
-  dispatcher try again; the next unit reuses the worktree and branch, and a ship resumes its escalated run.
+- A unit that **escalates** gets the label `needs-decision` and a comment with the reason and the log path. Remove the label to try again;
+  the unit reuses the worktree and branch, and a ship resumes its run.
 - A unit whose session only talks is stopped. That means `guard.loop_calls` model calls without a tool call or other progress within
-  `guard.loop_minutes`. The unit **escalates** with cause `platform` and a reason that starts `looping:`. `status` lists it under `escalated today` as
+  `guard.loop_minutes`. The unit **escalates** (cause `platform`, reason `looping:`). `status` lists it under `escalated today` as
   `escalated: looping`. The dispatcher passes the effective guard to every unit as `--loop-guard <calls>/<minutes>`
   ([ADR-115](adr/115-a-waiting-session-stops-and-its-wait-outlives-it.md)).
+- **A conflict with `main` goes back to the build**, as in `ship land`.
 - **Parallel ship units**: `status` shows `ship units: <k> of <N>` ([ADR-183](adr/183-ship-units-run-in-parallel-slots.md)).
 - **Host**: `status` shows `host: load 3.2 of 12, 18.4 GiB free`. Test runs of a machine share `$CPLAT_TEST_WORKER_BUDGET`
   pytest workers (default: the CPU cores) and wait at most 10 minutes ([ADR-179](adr/179-host-load-cap-and-test-worker-budget.md)).

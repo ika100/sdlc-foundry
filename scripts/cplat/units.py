@@ -148,8 +148,8 @@ def plan_key(sp: specmod.Spec | None) -> str | None:
     return hashlib.sha256(json.dumps(rows, separators=(",", ":")).encode()).hexdigest()[:12]
 
 
-def _ids_from(sp: specmod.Spec | None, keep: list[str] | tuple[str, ...] = ()) -> list[str]:
-    """`plan`, `red-tests`, the `keep` units (done ones of an earlier derivation), the units of the other tasks, `verification`, `land`."""
+def _ids_from(sp: specmod.Spec | None, keep: list[str] | tuple[str, ...] = (), replan: bool = False) -> list[str]:
+    """`plan`, `red-tests`, `replan` (spec 295: a land re-plan waits for the architect), the `keep` units (done ones of an earlier derivation), the units of the other tasks, `verification`, `land`."""
     tasks = _plan_tasks(sp)
     order: list[str] = []
     if tasks:
@@ -168,7 +168,7 @@ def _ids_from(sp: specmod.Spec | None, keep: list[str] | tuple[str, ...] = ()) -
             cap = parallel()
             for level in ranked:
                 order += _task_units(by_id, level, cap)
-    return ["plan", "red-tests", *keep, *order, "verification", "land"]
+    return ["plan", "red-tests", *(["replan"] if replan else []), *keep, *order, "verification", "land"]
 
 
 def _whole_plan_one_session(tasks: list[dict]) -> bool:
@@ -320,6 +320,11 @@ def _evaluate(repo: Path, command: str, spec_id: str, unit: str) -> tuple[str | 
             return None, (f"no commit 'reviewed acceptance tests for {spec_id}' on feature/{spec_id} "
                           "(the test review of build Phase 1)")
         return head, ""
+    if unit == "replan":
+        lr = (_ship_state_of(repo, spec_id) or {}).get("land_replan") or {}
+        if lr.get("state") == "planned" and lr.get("commit"):
+            return str(lr["commit"]), ""
+        return None, "the land re-plan is not committed (`cplat component build replan-commit`)"
     if tasks := tasks_of(unit):
         open_ = [task for task in tasks if not _finished(sp, task)]
         if open_:
@@ -370,6 +375,10 @@ def next_step(unit: str, spec_id: str) -> str:
     if unit.startswith("task:"):
         task = unit.split(":", 1)[1]
         return f"implement task {task} of the plan, mark it done (`cplat spec task done {spec_id} {task}`) and commit"
+    if unit == "replan":
+        return (f"run the land re-plan of {spec_id}: build 2.4a steps 1-4 (the architect in re-plan mode with "
+                "cplat component build state <n>, then cplat component build replan-commit <n>; a BLOCKER: replan-abort), "
+                "commit nothing else")
     if unit == "verification":
         return (f"follow /component:verify {spec_id}, commit verification.md (Result: pass) and the spec status done; "
                 "in a ship run then `cplat component ship phase pr`")
@@ -403,7 +412,10 @@ def prepare(repo: Path, command: str, spec_id: str) -> dict:
     stored = {} if fresh else {u["id"]: u for u in existing["units"]}
     in_plan = {str(t["id"]) for t in _plan_tasks(sp)}
     keep = [i for i, u in stored.items() if tasks_of(i) and u.get("status") == "done" and set(tasks_of(i)) <= in_plan]
-    ids = _ids_from(sp, keep)
+    ship_st = _ship_state(repo) or {}
+    lr = (ship_st.get("land_replan") or {}) if ship_st.get("spec") == spec_id else {}
+    waiting = lr.get("state") == "pending" and bool(lr.get("pre"))
+    ids = _ids_from(sp, keep, waiting or (lr.get("state") == "planned" and "replan" in stored))
     entries = {i: {**_entry(i), **{k: v for k, v in stored.get(i, {}).items() if k in _entry(i)}, "id": i} for i in ids}
     derived = None if fresh else existing.get("derived")
     escalated = None if fresh else existing.get("escalated")
@@ -417,6 +429,10 @@ def prepare(repo: Path, command: str, spec_id: str) -> dict:
     # #984: an approved amendment sets plan.md aside (plan.v<k>.md): the done plan and what was built on it are stale
     replan = not skip_validity and sp is not None and sp.plan is None and stored.get("plan", {}).get("status") == "done"
     for u in entries.values():
+        if waiting and u["id"] == "replan" and u["status"] == "done":
+            u.update(status="open", commit=None, at=None)
+        if waiting and u["id"] == "red-tests" and u["status"] != "done":
+            _checkpoint(u, head)   # a land re-plan means the PR existed: its tests were reviewed then (a done one stays)
         if replan and u["status"] == "done" and u["id"] not in ("red-tests", "land"):
             u.update(status="open", commit=None, at=None)
         if u["status"] == "running":

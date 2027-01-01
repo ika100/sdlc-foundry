@@ -64,7 +64,7 @@ def _preflight(repo: Path, skip_eval: str | None = None) -> None:
         raise core.PlatformError(f"## [Unreleased] in {CHANGELOG} has no content")
     if skip_eval is None:   # spec 151: changed prompts ship only after the benchmark ran on them
         import evalgate
-        changed, fails = evalgate.check(repo)
+        changed, fails = evalgate.check(repo, trials=evalgate.RELEASE_TRIALS)   # spec 286: three graded runs
         if fails:
             if changed:
                 what = f"{len(changed)} prompt file(s) changed since the last release and "
@@ -162,6 +162,10 @@ def _prepare(repo: Path, state: st.State, version: str, skip_eval: str | None = 
     lines = evalgate.release_models(repo, rev="origin/main", skipped=bool(skip_eval))
     if lines:
         body += "\n\n" + "\n".join(lines)
+    if not skip_eval:   # spec 286: the graded runs the gate judged
+        bench = evalgate.release_benchmarks(repo, rev="origin/main")
+        if bench:
+            body += "\n" + "\n".join(bench)
     if skip_eval:
         body += f"\n\nEval gate skipped (spec 151): {skip_eval}"
         fired = evalgate.release_injection(repo, rev="origin/main")
