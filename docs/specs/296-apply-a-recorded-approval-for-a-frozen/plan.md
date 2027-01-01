@@ -13,11 +13,10 @@ tasks:
     done: true
   - id: t5
     title: Runs report and weekly retro count frozen-test approvals applied from recorded answers
-    files: [scripts/cplat/runs_report.py, scripts/cplat/retro_report.py, tests/cplat/test_runs_report.py, tests/cplat/test_frozen_report.py]
+    files: [scripts/cplat/runs_report.py, scripts/cplat/retro_report.py, tests/cplat/test_runs_report.py, tests/cplat/test_runs_report_unclassified.py, tests/cplat/test_frozen_report.py]
     covers: [AC-296.8]
     parallel_safe: true
     depends_on: []
-    done: true
   - id: t6
     title: Coder prompts report frozen tests they judge wrong; test-approval reference; register; plugin versions
     files: [plugins/svc/agents/coder.md, plugins/svc-java/agents/coder.md, plugins/svc-go/agents/coder.md, plugins/svc-ts/agents/coder.md, plugins/svc-dotnet/agents/coder.md, plugins/web/agents/coder.md, docs/rules/plugins/svc/agents/coder.yml, docs/rules/plugins/svc-java/agents/coder.yml, docs/rules/plugins/svc-go/agents/coder.yml, docs/rules/plugins/svc-ts/agents/coder.yml, docs/rules/plugins/svc-dotnet/agents/coder.yml, docs/rules/plugins/web/agents/coder.yml, plugins/component/references/build-test-approval.md, docs/rules/plugins/component/references/build-test-approval.yml, docs/rules/register.yml, plugins/svc/.claude-plugin/plugin.json, plugins/svc-java/.claude-plugin/plugin.json, plugins/svc-go/.claude-plugin/plugin.json, plugins/svc-ts/.claude-plugin/plugin.json, plugins/svc-dotnet/.claude-plugin/plugin.json, plugins/web/.claude-plugin/plugin.json, plugins/component/.claude-plugin/plugin.json, .claude-plugin/marketplace.json]
@@ -81,7 +80,7 @@ The levels are t1, t5, t6 and t7 (parallel) → t2 and t3 (parallel, disjoint fi
 
 ## t5 — Runs report and weekly retro count frozen-test approvals applied from recorded answers
 
-**Files:** scripts/cplat/runs_report.py, scripts/cplat/retro_report.py, tests/cplat/test_runs_report.py, tests/cplat/test_frozen_report.py
+**Files:** scripts/cplat/runs_report.py, scripts/cplat/retro_report.py, tests/cplat/test_runs_report.py, tests/cplat/test_runs_report_unclassified.py, tests/cplat/test_frozen_report.py
 **Covers:** AC-296.8
 **Goal:** `cplat platform runs report` prints and returns `frozen_test_recorded_approvals` (`applied`, `asked`, `rejected`), and the weekly retro issue shows the same line for its week.
 
