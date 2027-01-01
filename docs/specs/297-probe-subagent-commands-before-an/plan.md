@@ -45,6 +45,7 @@ tasks:
     covers: [AC-297.2, AC-297.3, AC-297.5]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t6
     title: Add preflight_subagents (the probe step, fixes, output lines, run-log section)
     files: [scripts/cplat/preflight_subagents.py]

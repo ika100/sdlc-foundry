@@ -9,6 +9,7 @@ import pytest
 
 from pf207_support import mod
 from probe_support import RUN_ARGV, plan_of, stream
+from waiting import wait_for, with_prelude
 
 DENIED = "Permission to use Bash with command {c} has been denied."
 GUARD = "cd in '/elsewhere' was blocked. For security, Claude Code may only change directories to the allowed working directories for this session"
@@ -179,26 +180,34 @@ def test_the_session_is_killed_with_its_children_at_the_limit_ac_297_5(tmp_path,
     monkeypatch.setattr(ps(), "LIMIT_S", 1)
     pidfile = tmp_path / "child.pid"
     script = tmp_path / "fake-claude.sh"
-    script.write_text(f"#!/bin/sh\nsleep 60 &\necho $! > {pidfile}\nwait\n")
+    script.write_text(
+        with_prelude(
+            f"#!/bin/sh\nsleep 60 & # fake-delay: a child that outlives the limit, so the kill of the process group is observable\necho $! > {pidfile}\nwait\n"
+        )
+    )
     script.chmod(0o755)
     start = time.monotonic()
     out = ps().REAL_RUN([str(script)], tmp_path, dict(os.environ))
     assert out.timed_out and time.monotonic() - start < 30
     pid = int(pidfile.read_text())
-    for _ in range(50):
+
+    def gone() -> bool:
         try:
             os.kill(pid, 0)
         except ProcessLookupError:
-            break
-        time.sleep(0.1)
-    else:
+            return True
+        return False
+
+    try:
+        wait_for(gone, timeout=5, what="the child of the probe session to end")
+    except AssertionError:
         os.kill(pid, signal.SIGKILL)
         pytest.fail("the child of the probe session is still alive")
 
 
 def test_the_session_is_read_line_by_line_and_a_clean_exit_is_not_a_timeout_ac_297_5(tmp_path):  # AC-297.5
     script = tmp_path / "fake-claude.sh"
-    script.write_text("#!/bin/sh\necho '{\"type\": \"result\"}'\necho oops >&2\nexit 0\n")
+    script.write_text(with_prelude("#!/bin/sh\necho '{\"type\": \"result\"}'\necho oops >&2\nexit 0\n"))
     script.chmod(0o755)
     out = ps().REAL_RUN([str(script)], tmp_path, dict(os.environ))
     assert out.lines == ['{"type": "result"}'] and "oops" in out.stderr and out.returncode == 0 and not out.timed_out
