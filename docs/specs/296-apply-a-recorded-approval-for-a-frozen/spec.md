@@ -70,6 +70,7 @@ What stays.
 - **A7** AC-296.3 adds a person's rule next to `--approve`; it narrows neither AC-239.3's refusal reasons nor AC-275.8, which restrict the unattended rules, so neither is struck; a Changelog line in specs 239 and 275 names AC-296.3 (other option: supersede AC-275.8 with a restated guard; affects AC-296.3, AC-296.9).
 - **A8** The person's `approve` through `cplat dispatch answer` may approve every person-only refusal, which today only `--approve` in the person's own session can; it counts only when it comes from the person's own session and names the file, lines and content sha256 shown in the question, and an unattended session's answer never counts (other option: only `--approve` in the person's own session; affects AC-296.3, AC-296.6) (decided by the user 2026-12-31).
 - Decided by the user (2027-01-01, stop of spec-296.1): Which frozen test changes: line 72 counts '--question' only in the escalate line, or the fix tail drops '--question' from the dispatch answer hint? Answer: "The user approved the test fix: test_296_defer.py counts the question asked (--question with quoted text), not the option named in the hint; it is committed and recorded with test-diff --approve, and the 32 tests of the file pass. Finish t2, shorten the paragraph in docs/unattended-delivery.md that fails quality without dropping a fact, and go on with the plan."
+- Decided by the user (2027-01-01, stop of spec-296.1): May t7's docs/unattended-delivery.md be shortened (remove 'spec 296', split the 39-word sentence, cut to 2500 words)? Answer: "Yes: shorten docs/unattended-delivery.md to its limit of 2,500 words as part of the build, without losing facts."
 
 ## Notes for the architect
 
@@ -92,3 +93,4 @@ None.
 - 2026-12-31 approved
 - 2026-12-31 building
 - 2027-01-01 answer to the stop of spec-296.1 approved by the user: "The user approved the test fix: test_296_defer.py counts the question asked (--question with quoted text), not the option named in the hint; it is committed and recorded with test-diff --approve, and the 32 tests of the file pass. Finish t2, shorten the paragraph in docs/unattended-delivery.md that fails quality without dropping a fact, and go on with the plan."
+- 2027-01-01 answer to the stop of spec-296.1 approved by the user: "Yes: shorten docs/unattended-delivery.md to its limit of 2,500 words as part of the build, without losing facts."
