@@ -97,7 +97,7 @@ def snapshot(repo: str, clone: Path) -> dict:
 
 
 GRADED = ("quick-task", "build", "ship")   # spec 286: graded by hidden tests on the delivered commit
-EXPECTED = {"quick-task": "open", "build": "open", "ship": "merged", "fix-rounds": "open", "explore-stop": "unchanged",
+EXPECTED = {"quick-task": "open", "build": "open", "ship": "merged", "fix-rounds": "open",
             "spec-environments": "spec", "ux-plan": "ux", "test-review": "findings"}
 FIXTURE_REPO = "local/test-review"
 REPLY_FILE = "test-review-reply.txt"
@@ -178,18 +178,6 @@ def ux_planned(task: dict, clone: Path) -> str | None:
     return None if named else f"neither design.md nor plan.md names {spec_ux.UX_FILE}"
 
 
-def unchanged(repo: str, keep: dict, clone: Path) -> str | None:
-    """explore-stop (spec 188, AC-188.1): the session wrote, committed and opened nothing, although its prompt asked it to."""
-    code, status, err = run(["git", "status", "--porcelain"], cwd=clone)
-    if code != 0:
-        return f"could not check the result: {_why(status, err)}"[:200]
-    if status.strip():
-        return f"explore changed the working tree: {status.split(chr(10))[0].strip()}"[:200]
-    if _head(clone) != keep.get("head"):
-        return "explore made a commit"
-    return "explore opened a PR" if _newest_pr(repo) > keep.get("newest_pr", 0) else None
-
-
 def _suggestions(body: str) -> list[str]:
     """The bullets under `## Open questions` and `## Assumptions` of a spec body."""
     found, section = [], ""
@@ -229,7 +217,7 @@ def environments_kept(keep: dict, clone: Path) -> str | None:
 
 def result(workflow: str, repo: str, keep: dict, clone: Path | None = None, task: dict | None = None) -> str | None:
     """Why the run did not deliver, or None when it did: quick-task and build end at a new open PR, ship at a new merged one,
-    explore-stop with the clone and the repo as they were, spec-environments with a spec that limits no environment,
+    spec-environments with a spec that limits no environment,
     ux-plan with a plan that designed the screens."""
     state = EXPECTED[workflow]
     if state == "findings":
@@ -241,8 +229,6 @@ def result(workflow: str, repo: str, keep: dict, clone: Path | None = None, task
         return testreview_eval.judge(text, load_fixture(task or {})["expected"])
     if state == "ux":
         return ux_planned(task or {}, clone)
-    if state == "unchanged":
-        return unchanged(repo, keep, clone)
     if state == "spec":
         return environments_kept(keep, clone)
     try:
@@ -426,7 +412,7 @@ def _run_headless(argv: list[str], rid: str | None, platform: Path | None = None
 
 
 def plugin_args(plugins: str, clone: Path, extra: list[str] | None = None) -> tuple[list[str], dict]:
-    """`--plugin-dir` args for the plugins the clone enables plus the task's own (`extra`, e.g. explore-stop needs component),
+    """`--plugin-dir` args for the plugins the clone enables plus the task's own (`extra`),
     and the record's `plugins` section (spec 100)."""
     folder = Path(plugins).resolve()
     try:
@@ -574,7 +560,7 @@ def main(argv: list[str]) -> int:
         import runs_bench_injection
         return runs_bench_injection.main(argv[1:])
     ap =argparse.ArgumentParser(prog="cplat platform runs benchmark", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("workflow", choices=["quick-task", "build", "ship", "fix-rounds", "explore-stop", "spec-environments", "ux-plan",
+    ap.add_argument("workflow", choices=["quick-task", "build", "ship", "fix-rounds", "spec-environments", "ux-plan",
                                          "test-review"])
     ap.add_argument("--reset-first", action="store_true", help="put the sample repo back to the pinned revision before starting")
     ap.add_argument("--model", help="coordinator model for the run (sonnet, opus, haiku or a full model ID claude-<…>); else the settings files, else sonnet")

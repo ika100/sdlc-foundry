@@ -274,7 +274,7 @@ def test_the_confirmation_json_has_lines_and_the_three_choices_ac_176_3(scene): 
     ("duplicate", {"comment": "same", "duplicate_of": 7, "priority": None}, "mark as duplicate of #7"),
     ("wontfix", {"comment": "no", "priority": None}, "explain why, label wontfix"),
     ("needs-info", {"comment": "Thanks for the report. Which version?", "missing": ["version"], "priority": None}, "ask the reporter, label needs-info"),
-    ("needs-exploring", {"priority": None}, "nothing posted, explore it next"),
+    ("needs-exploring", {"priority": None}, "nothing posted, too open to spec, stays open"),
 ])
 def test_the_plan_phrase_by_class_ac_176_3(world, cls, extra, phrase):  # AC-176.3
     world.issue(1)

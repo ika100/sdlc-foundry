@@ -1,6 +1,6 @@
 # ADR-107: Explore hands its decisions to the spec inline
 
-**Status:** Accepted (2026-11-12), with spec 188
+**Status:** Retired (2026-12-31), with spec 299. Accepted 2026-11-12, with spec 188.
 
 ## Context
 
@@ -44,3 +44,18 @@ as before.
 - Nothing is stored between explore and spec, so a decision not carried in the
   `DECIDED:` block is lost; the explore prompt must list them before handing
   over.
+
+## Retired (spec 299)
+
+Retired on 2026-12-31 with [spec 299](../specs/299-retire-the-explore-commands/spec.md). The retro of 2026-W52 (issue #1811)
+compared the 17 explored specs with the 87 others: the explored ones had a mean of 0.12 revised assumptions and 6.18 amendments after
+approval, the others 0.10 and 2.40. The explored specs were not better, so the kill rule above is met. The two prompts also held
+428,015 of the 428,035 prompt bytes the register allows.
+
+`/component:explore` and `/system:explore` are one-line tombstones until the next major; `cplat explore`, `cplat spec new --explored`,
+`cplat spec discard` and the `explore-stop` benchmark workflow are gone. A person who wants to settle a point first talks it through in
+the chat and runs `/component:spec` with what they decided; an ambiguous request becomes a normal open question with its most likely
+reading as the suggested answer.
+
+What stays: the `## Notes for the architect` section of a spec (now hints from the request), the `(decided in explore)` assumptions of
+old specs, and `cplat spec related "<topic>"`.

@@ -32,10 +32,10 @@ CLOSE_CLASSES = ("question", "duplicate", "wontfix")
 HANDLED_ORDER = ("spec", "claimed", "fixed", "duplicate", "silent")
 GROUPS = (("decide", "Needs your decision"), ("clear", "Clear"), ("handled", "Already handled"))
 ACTION = {"bug": "fix on its own", "small-change": "fix on its own", "question": "answer in comment", "duplicate": "mark as duplicate",
-          "wontfix": "explain, no work", "needs-exploring": "explore it first", "needs-info": "ask the reporter"}
+          "wontfix": "explain, no work", "needs-exploring": "too open to spec, stays open", "needs-info": "ask the reporter"}
 PLAN = {"bug": "queue the fix, it runs on its own", "small-change": "queue the fix, it runs on its own",
         "question": "post the answer, label question", "wontfix": "explain why, label wontfix",
-        "needs-info": "ask the reporter, label needs-info", "needs-exploring": "nothing posted, explore it next"}
+        "needs-info": "ask the reporter, label needs-info", "needs-exploring": "nothing posted, too open to spec, stays open"}
 
 
 def _wrap(text: str, first: str, rest: str = " " * 8) -> str:
