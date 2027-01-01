@@ -19,9 +19,6 @@ rules:
     class: hard
     hard: issue-filing-needs-consent
     source: "ADR-033, ADR-122"
-  - id: R7
-    text: "Do not label it, because a label would hide it while it stays in the queue."
-    class: practice
   - id: R8
     text: "It closes only the confirmed question, duplicate and wontfix rows, because a close hides the issue."
     class: practice
