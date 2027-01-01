@@ -2,6 +2,8 @@
 
 AC-286.6 (the `--repeat` summary line), AC-286.8 (pass^K / pass@K lines and the zero hint), AC-286.9 (median, spread and the
 token verdict for K > 1). No seams: the module is pure."""
+import re
+
 import pytest
 
 
@@ -31,7 +33,8 @@ def rec(rid, ended=None, started=None, outcome="done"):
 
 
 def plain(text):
-    return text.replace(",", "")
+    """Without the thousands separators; the commas between words stay."""
+    return re.sub(r"(?<=\d),(?=\d{3})", "", text)
 
 
 # ---------------- newest ----------------
