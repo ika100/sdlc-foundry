@@ -95,6 +95,57 @@ class Env:
             self._lock.close()
             self._lock = None
 
+    def real_repo(self) -> Path:
+        """A real git checkout of `acme/shop-api` (the dispatch commands ask `git config`) holding spec 007."""
+        from units131_support import spec_text
+        path = self.base.parent.parent.parent / "real-checkout"
+        if path.exists():
+            return path
+        (path / "docs" / "specs" / "007-price-alerts").mkdir(parents=True)
+        (path / "docs" / "specs" / "007-price-alerts" / "spec.md").write_text(spec_text(2))
+        env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")}
+        for args in (["init", "-q", "-b", "main"], ["remote", "add", "origin", URL]):
+            subprocess.run(["git", *args], cwd=path, check=True, capture_output=True, env=env)
+        return path
+
+    def stopped_unit(self, key: str, questions: int = 0) -> Path:
+        """A real escalated unit in a real git worktree at `dispatch_state.worktree_path` (what `cplat dispatch answer` reads).
+
+        `issue-<n>`: a fix unit. `spec-<nnn>`: a ship unit of spec 007 (approved, committed) whose ship state holds `questions`
+        unnumbered questions. Nothing reaches GitHub (the caller replaces `dispatch_units.gh`).
+        """
+        import dispatch_state as ds
+        wt = ds.worktree_path(SLUG, key)
+        wt.mkdir(parents=True)
+        ident = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t",
+                 "GIT_COMMITTER_EMAIL": "t@example.com", "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+        for var in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+            ident.pop(var, None)
+
+        def git(*args: str) -> None:
+            subprocess.run(["git", *args], cwd=wt, check=True, capture_output=True, env=ident)
+        git("init", "-q", "-b", "main")
+        ended = utc(now_utc() - timedelta(hours=1))
+        if key.startswith("issue-"):
+            (wt / "f.txt").write_text("x\n")
+            unit = {"kind": "fix", "status": "escalated", "item": f"#{key[6:]}", "unit": f"{key}.1", "reason": "which API?",
+                    "ended_at": ended}
+        else:
+            from units131_support import spec_text
+            spec_dir = wt / "docs" / "specs" / "007-price-alerts"
+            spec_dir.mkdir(parents=True)
+            (spec_dir / "spec.md").write_text(spec_text(2))
+            unit = {"kind": "ship", "status": "escalated", "item": key, "unit": f"{key}.1", "spec": "007-price-alerts",
+                    "reason": "two questions", "ended_at": ended}
+        git("add", "-A")
+        git("commit", "-q", "-m", "init")
+        ds.write_unit(wt, unit)
+        if questions:
+            gd = ds.unit_git_dir(wt)
+            (gd / "cplat-ship.json").write_text(json.dumps({"phase": "build", "questions": [{"text": f"question {i}?"}
+                                                                                            for i in range(1, questions + 1)]}))
+        return wt
+
     def record(self, stops: list[dict], at: datetime | None = None, slug: str = SLUG) -> None:
         doc = {"schema": 1, "repo": slug, "at": utc(at or now_utc()), "stops": stops}
         (self.base / "stops.json").write_text(json.dumps(doc))
