@@ -57,6 +57,7 @@ Words used below. A **stop** is a dispatcher item whose unattended run ended and
 - **A9** A `stuck` item always counts as technical, because it has no question and `cplat dispatch answer` refuses it (other option: sort it by its cause only; affects AC-300.3, AC-300.4).
 - **A10** The checks prove the text of the notice and the taking of a stop. Whether a model follows the text is measured by an eval and is no criterion (other option: an eval as a release condition; affects AC-300.3, AC-300.4).
 - **A11** A session never passes on its own technical finding through `cplat dispatch answer` without asking, because that command records every text as the person's decision (AC-275.2, AC-275.6); it only resumes the item (other option: allow it; affects AC-300.3). Decided by the user on 2027-01-01.
+- Decided by the user (2027-01-01, stop of spec-300.1): May take_cli in tests/cplat/test_300_stops_acceptance.py chdir to env.real_repo() like the answer test does? Answer: "yes"
 
 ## Notes for the architect
 
@@ -84,3 +85,4 @@ None.
 - 2027-01-01 priority P1 given by you
 - 2027-01-01 approved
 - 2027-01-01 building
+- 2027-01-01 answer to the stop of spec-300.1 approved by the user: "yes"
