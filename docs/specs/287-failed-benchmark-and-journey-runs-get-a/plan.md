@@ -10,6 +10,7 @@ tasks:
     covers: [AC-287.1]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: The reviewer session on a copy of the run's transcripts
     files: [scripts/cplat/runs_review_session.py, tests/cplat/test_runs_review_session_unit.py]
