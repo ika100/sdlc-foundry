@@ -372,9 +372,11 @@ class Seam:
 
     def env(self) -> dict[str, str]:
         base = {k: v for k, v in self.git_env.items() if not k.startswith("CPLAT_")}
+        # CPLAT_TEST_RUNS_DIR: the world's own list of test runs, else its `cplat quiet` waits for the workers of the run around it (#1918)
         return {**base, "HOME": str(self.home), "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}",
                 "XDG_CACHE_HOME": str(self.tmp / "cache"), "XDG_CONFIG_HOME": str(self.tmp / "config"), "XDG_STATE_HOME": str(self.tmp / "state"),
-                "CPLAT_CLAUDE": str(self.claude), "CPLAT_RUNS_DIR": str(self.runs), "FAKE171": str(self.dir), "FAKE178": str(self.dir),
+                "CPLAT_CLAUDE": str(self.claude), "CPLAT_RUNS_DIR": str(self.runs), "CPLAT_TEST_RUNS_DIR": str(self.tmp / "test-runs"),
+                "FAKE171": str(self.dir), "FAKE178": str(self.dir),
                 "CPLAT_OUTER_RUN": "the-outer-run", "PYTHONUNBUFFERED": "1"}
 
     def headless(self, *extra: str) -> subprocess.CompletedProcess:

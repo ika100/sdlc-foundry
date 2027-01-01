@@ -21,6 +21,7 @@ SPEC_DIR = core.PLATFORM_ROOT / "docs" / "specs" / "211-unit-sessions-start-with
 MAPPING = {
     "plan": (),
     "red-tests": ("Phase 0", "Phase 1"),
+    "replan": ("Phase 0", "2.4a"),
     "batch": ("Phase 0", "Phase 2", "2.1", "2.2", "2.3", "2.4", "2.4a"),
     "task": ("Phase 0", "Phase 2", "2.1", "2.3", "2.4", "2.4a"),
     "verification": ("Phase 0", "2.5", "2.6", "Phase 3", "Phase 4", "Phase 5", "Phase 6"),
@@ -36,7 +37,7 @@ UNITS = [
     ("verification", "build", "verification"), ("verification", "ship", "verification"),
     ("land", "build", "land:build"), ("land", "ship", "land:ship"),
 ]
-KNOWN = "plan, red-tests, batch:<id>,<id>…, task:<id>[,<id>…], verification, land"
+KNOWN = "plan, red-tests, replan, batch:<id>,<id>…, task:<id>[,<id>…], verification, land"
 FALLBACK_LINE = "Full build instructions, for a step this briefing lacks:"
 
 HEAD = re.compile(r"^(#{2,3}) +(.*)$")

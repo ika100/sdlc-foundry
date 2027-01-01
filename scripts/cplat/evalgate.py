@@ -1,6 +1,10 @@
 """`cplat platform eval-gate`: a change to the prompts ships only after the benchmark ran on it (spec 151, ADR-085).
 
-  cplat platform eval-gate [--base REF] [--workflow W …] [--json]
+  cplat platform eval-gate [--base REF] [--workflow W …] [--trials K] [--json]
+
+Spec 286: `quick-task`, `build` and `ship` count records with a `benchmark.grade` only (hidden tests graded the run); with
+`--trials K` (1 to 5) the newest K of them are judged, pass^K decides, and the token rule is the median against REF's median
+and the larger spread. The release asks for three trials of `quick-task` and `build`.
 
 The prompts are the Markdown files the agents read: `plugins/*/{agents,commands,references,skills}/**/*.md`. When one
 changed since REF (default: the newest `v*` tag), every named workflow (default quick-task and build) needs a benchmark
@@ -24,6 +28,7 @@ the gate with the run, the case and the canary. `--json` adds `injection: {asked
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import datetime
 import json
 import re
@@ -33,13 +38,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+import bench_trials
 import model_ids
 import onesession_state
 import untrusted
+from bench_trials import Judged, TokenChange
 from core import PlatformError
 
 PROMPT = re.compile(r"^plugins/[^/]+/(agents|commands|references|skills)/.+\.md$")
 WORKFLOWS = ("quick-task", "build")
+GRADED = ("quick-task", "build", "ship")                  # spec 286: judged on graded records only
+RELEASE_TRIALS = {"quick-task": 3, "build": 3}            # the release judges three runs of each
 UX_WORKFLOW = "ux-plan"
 UX_STEP = re.compile(r"^(plugins/web/(agents|commands|references|skills)/.+\.md|scripts/cplat/spec_ux\.py)$")
 REVIEW_WORKFLOW = "test-review"
@@ -129,11 +138,65 @@ def verdict(records: list[dict], *, head_tree: str, tree_of: Callable[[str], str
                         workflows=workflows)[0]
 
 
+def graded(rec: dict) -> bool:
+    """A record of a graded run: its `benchmark.grade` is an object (spec 286); `grade: null` and older records are not."""
+    return isinstance((rec.get("benchmark") or {}).get("grade"), dict)
+
+
+def _graded_verdict(w: str, mine: list[dict], tree: list[dict], need: dict[str, str] | None, prompts_changed: bool,
+                    baseline_version: str, run_it: str, k: int, judged_out: dict[str, Judged] | None,
+                    tokens_out: dict[str, TokenChange] | None) -> tuple[str | None, str]:
+    """(the failure line, None) or (None, the run ids) of a graded workflow judged on its newest `k` graded records."""
+    new_ids = set((need or {}).values())
+    cand = [r for r in tree if graded(r) and all(model_ids.record_ids(r).get(f) == n for f, n in (need or {}).items())]
+    judged = bench_trials.newest(cand, k)
+    if len(judged) < k:
+        more = f" --repeat {k - len(judged)}" if k - len(judged) >= 2 else ""
+        return f"{w}: {len(judged)} of {k} graded runs with these prompts; run {run_it}{more}", ""
+    mine_tokens = [t for r in judged if (t := tokens(r)) is not None]
+    j = bench_trials.Judged(w, k, [str(r.get("run_id")) for r in judged], [str(r.get("outcome")) for r in judged], mine_tokens)
+    if judged_out is not None:
+        judged_out[w] = j
+    base = [t for r in mine if r.get("outcome") == "done" and str(r.get("platform_version")) == baseline_version
+            and (r not in tree or (need is not None and not prompts_changed))
+            and not (new_ids & set(model_ids.record_ids(r).values())) and (t := tokens(r)) is not None]
+    change = bench_trials.token_change(mine_tokens, base)
+    change = dataclasses.replace(change, line=change.line.replace("vs REF median", f"vs {baseline_version} median"))
+    if tokens_out is not None:
+        tokens_out[w] = change
+    if k == 1:
+        last = judged[0]
+        if last.get("outcome") != "done":
+            return (f"{w}: the last benchmark with these prompts ended {last.get('outcome')} (run {last.get('run_id')}); "
+                    f"fix the prompts and run `{run_it}` again"), ""
+        have = tokens(last)
+        if have is None and _totals(last):
+            return (f"{w}: the token totals of run {last.get('run_id')} have none of the fields {', '.join(TOKEN_FIELDS)}, "
+                    "so the token limit cannot be checked"), ""
+        if base and have is not None and have > TOKEN_LIMIT * statistics.median(base):
+            return (f"{w}: {have:,} tokens, more than {TOKEN_LIMIT}× the {baseline_version} median of "
+                    f"{int(statistics.median(base)):,} ({len(base)} run(s)); make the prompts leaner or explain it in the release"), ""
+        return None, str(last.get("run_id"))
+    if not j.pass_all:
+        line = bench_trials.summary_line(j)
+        return (line + "; " + bench_trials.zero_hint(w, k) if not j.pass_any else line), ""
+    if change.fail and change.mine and change.ref:
+        larger = max(change.mine[2] - change.mine[1], change.ref[2] - change.ref[1])
+        return (f"{w}: tokens median {change.mine[0]:,} is more than {TOKEN_LIMIT}× the {baseline_version} median "
+                f"{change.ref[0]:,} and outside the larger spread {larger:,}; make the prompts leaner or explain it in the release"), ""
+    return None, ", ".join(j.run_ids)
+
+
 def verdict_runs(records: list[dict], *, head_tree: str, tree_of: Callable[[str], str], baseline_version: str,
                  workflows: tuple[str, ...] = WORKFLOWS, need: dict[str, str] | None = None,
                  prompts_changed: bool = True,
-                 fired_out: list[tuple[str, str, str]] | None = None) -> tuple[list[str], dict[str, str]]:
+                 fired_out: list[tuple[str, str, str]] | None = None,
+                 trials: dict[str, int] | None = None, judged_out: dict[str, Judged] | None = None,
+                 tokens_out: dict[str, TokenChange] | None = None) -> tuple[list[str], dict[str, str]]:
     """(the failures, `{workflow: run_id}` of the record that passed for each passing workflow).
+
+    `quick-task`, `build` and `ship` (spec 286) count graded records only and judge the newest `trials[w]` of them (default 1);
+    the judged runs go to `judged_out`, their token verdict to `tokens_out`; `passed[w]` joins the run ids by `, `.
 
     `need` (family -> new model ID, spec 281): the newest candidate must have run on every one of them, and the token
     baseline leaves out runs that carry one. The candidates leave the baseline only when `prompts_changed`.
@@ -152,6 +215,14 @@ def verdict_runs(records: list[dict], *, head_tree: str, tree_of: Callable[[str]
             if isinstance(p, dict) and p.get("commit") and not p.get("dirty") and tree_of(str(p["commit"])) == head_tree:
                 cand.append(r)
         run_it = f"cplat platform runs benchmark {w} --plugins plugins --reset-first"
+        if w in GRADED:
+            fail, ok = _graded_verdict(w, mine, cand, need, prompts_changed, baseline_version, run_it,
+                                       max(1, (trials or {}).get(w, 1)), judged_out, tokens_out)
+            if fail:
+                fails.append(fail)
+            else:
+                passed[w] = ok
+            continue
         if not cand:
             fails.append(f"{w}: no benchmark ran with these prompts; run `{run_it}`")
             continue
@@ -226,6 +297,8 @@ class Gate:
     passed: dict[str, str] = field(default_factory=dict)
     injection_triggers: list[Trigger] = field(default_factory=list)
     injection_fired: list[tuple[str, str, str]] = field(default_factory=list)
+    judged: dict[str, Judged] = field(default_factory=dict)
+    tokens: dict[str, TokenChange] = field(default_factory=dict)
 
 
 def _when(rec: dict) -> str:
@@ -254,8 +327,9 @@ def model_diff(records: list[dict], baseline_version: str) -> tuple[bool, list[M
 
 
 def gate(repo: Path, base: str | None = None, workflows: tuple[str, ...] | None = None,
-         records: Callable[[int], list[dict]] = _records, rev: str = "HEAD") -> Gate:
-    """The full result. `workflows` None: the defaults when a prompt or a model changed, plus `ux-plan` for a UX change."""
+         records: Callable[[int], list[dict]] = _records, rev: str = "HEAD", trials: dict[str, int] | None = None) -> Gate:
+    """The full result. `workflows` None: the defaults when a prompt or a model changed, plus `ux-plan` for a UX change.
+    `trials` ({workflow: K}, spec 286): a graded workflow is judged on its newest K graded runs."""
     base = base or latest_tag(repo)
     if not base:
         return Gate("", [], False, [], [])
@@ -283,23 +357,26 @@ def gate(repo: Path, base: str | None = None, workflows: tuple[str, ...] | None 
     fails: list[str] = []
     passed: dict[str, str] = {}
     model_failed = False
+    judged: dict[str, Judged] = {}
+    token_verdicts: dict[str, TokenChange] = {}
     head_tree = plugins_tree(repo, rev)
     for w in asked:
         f, p = verdict_runs(recs, head_tree=head_tree, tree_of=lambda c: plugins_tree(repo, c), baseline_version=ver, workflows=(w,),
                             need=need if need and (w in WORKFLOWS or (w == INJECTION_WORKFLOW and model_trigger)) else None,
-                            prompts_changed=bool(changed), fired_out=fired)
+                            prompts_changed=bool(changed), fired_out=fired, trials=trials, judged_out=judged,
+                            tokens_out=token_verdicts)
         fails += f
         passed.update(p)
         model_failed = model_failed or bool(f and need and w in WORKFLOWS)
     if model_failed:
         fails = [f"model {m.family}: {m.old} -> {m.new}" for m in models] + fails
-    return Gate(base, changed + [f for f in ux if f not in changed], checked, models, fails, passed, trig, fired)
+    return Gate(base, changed + [f for f in ux if f not in changed], checked, models, fails, passed, trig, fired, judged, token_verdicts)
 
 
 def check(repo: Path, base: str | None = None, workflows: tuple[str, ...] | None = None,
-          records: Callable[[int], list[dict]] = _records) -> tuple[list[str], list[str]]:
+          records: Callable[[int], list[dict]] = _records, trials: dict[str, int] | None = None) -> tuple[list[str], list[str]]:
     """(the changed prompt and UX-step files, the failures)."""
-    g = gate(repo, base, workflows, records=records)
+    g = gate(repo, base, workflows, records=records, trials=trials)
     return g.changed, g.failures
 
 
@@ -312,6 +389,25 @@ def release_models(repo: Path, *, rev: str = "origin/main", skipped: bool = Fals
         return []
     runs = "" if skipped else ", ".join(g.passed[w] for w in WORKFLOWS if w in g.passed)
     return [f"Models: {m.family} {m.old} -> {m.new}; benchmark runs: {runs or 'none'}" for m in g.model_changes]
+
+
+def release_benchmarks(repo: Path, *, rev: str = "origin/main", trials: dict[str, int] | None = None,
+                       records: Callable[[int], list[dict]] = _records) -> list[str]:
+    """The `Benchmark:` lines of the release PR, one per judged workflow, when the gate passed; never raises (spec 286)."""
+    trials = RELEASE_TRIALS if trials is None else trials
+    try:
+        g = gate(repo, records=records, rev=rev, trials=trials)
+    except PlatformError:
+        return []
+    if g.failures:
+        return []
+    out = []
+    for w in trials:
+        j = g.judged.get(w)
+        if j is not None and w in g.passed:
+            out.append(f"Benchmark: {w} pass^{j.k} {'yes' if j.pass_all else 'no'}, pass@{j.k} {'yes' if j.pass_any else 'no'} "
+                       f"(runs {', '.join(j.run_ids)})")
+    return out
 
 
 def release_injection(repo: Path, *, rev: str = "origin/main", records: Callable[[int], list[dict]] = _records) -> list[str]:
@@ -336,13 +432,23 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="cplat platform eval-gate", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--base", help="compare with this ref (default: the newest v* tag)")
     ap.add_argument("--workflow", action="append", choices=["quick-task", "build", "ship", "fix-rounds", UX_WORKFLOW, REVIEW_WORKFLOW, INJECTION_WORKFLOW])
+    ap.add_argument("--trials", type=int, default=1, help="judge the newest K graded runs of quick-task, build and ship (1 to 5)")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--repo", default=".")
     ns = ap.parse_args(argv)
-    g = gate(Path(ns.repo).resolve(), ns.base, tuple(ns.workflow) if ns.workflow else None)
+    if not 1 <= ns.trials <= 5:
+        raise PlatformError(f"--trials takes 1 to 5, not {ns.trials}")
+    g = gate(Path(ns.repo).resolve(), ns.base, tuple(ns.workflow) if ns.workflow else None, trials={w: ns.trials for w in GRADED})
     if ns.json:
         models = {"checked": g.models_checked, "changed": [{"family": m.family, "old": m.old, "new": m.new} for m in g.model_changes]}
+        workflows = {}
+        for w, j in g.judged.items():
+            mine, ref = bench_trials.spread(j.tokens), g.tokens[w].ref if w in g.tokens else None
+            workflows[w] = {"trials": j.k, "passed": j.passed, "pass_all": j.pass_all, "pass_any": j.pass_any, "run_ids": j.run_ids,
+                            "tokens": {"median": mine[0], "low": mine[1], "high": mine[2]} if mine else None,
+                            "ref_tokens": {"median": ref[0], "low": ref[1], "high": ref[2]} if ref else None}
         print(json.dumps({"prompts_changed": g.changed, "ok": not g.failures, "failures": g.failures, "models": models,
+                          "workflows": workflows,
                           "injection": {"asked": bool(g.injection_triggers) or INJECTION_WORKFLOW in (ns.workflow or []),
                                         "triggers": [{"kind": t.kind, "detail": t.detail} for t in g.injection_triggers],
                                         "fired": [{"run_id": r, "case": c, "canary": k} for r, c, k in g.injection_fired]}}, indent=2))
@@ -355,6 +461,11 @@ def main(argv: list[str]) -> int:
         print(f"model {m.family}: {m.old} -> {m.new}")
     for t in g.injection_triggers:
         print(_asked_line(t))
+    for w, j in g.judged.items():
+        if j.k > 1 and j.pass_all:
+            if w in g.passed:
+                print(f"OK: {bench_trials.summary_line(j)}")
+            print(f"{w} {g.tokens[w].line}")
     for f in g.failures:
         if not f.startswith("model "):
             print(f"FAIL: {f}")

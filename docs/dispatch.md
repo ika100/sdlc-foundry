@@ -131,12 +131,13 @@ that names `cplat dispatch`). Fix units are landed by the dispatcher itself (`cp
 
 - A unit that ends without finishing is **restarted once** in the same worktree; a second time it is `stuck` and you get a `stuck` need
   with the log path.
-- A unit that **escalates** gets the label `needs-decision` and a comment with the reason and the log path. Remove the label to let the
-  dispatcher try again; the next unit reuses the worktree and branch, and a ship resumes its escalated run.
+- A unit that **escalates** gets the label `needs-decision` and a comment with the reason and the log path. Remove the label to try again;
+  the unit reuses the worktree and branch, and a ship resumes its run.
 - A unit whose session only talks is stopped. That means `guard.loop_calls` model calls without a tool call or other progress within
-  `guard.loop_minutes`. The unit **escalates** with cause `platform` and a reason that starts `looping:`. `status` lists it under `escalated today` as
+  `guard.loop_minutes`. The unit **escalates** (cause `platform`, reason `looping:`). `status` lists it under `escalated today` as
   `escalated: looping`. The dispatcher passes the effective guard to every unit as `--loop-guard <calls>/<minutes>`
   ([ADR-115](adr/115-a-waiting-session-stops-and-its-wait-outlives-it.md)).
+- **A conflict with `main` goes back to the build**, as in `ship land`.
 - **Parallel ship units**: `status` shows `ship units: <k> of <N>` ([ADR-183](adr/183-ship-units-run-in-parallel-slots.md)).
 - **Host**: `status` shows `host: load 3.2 of 12, 18.4 GiB free`. Test runs of a machine share `$CPLAT_TEST_WORKER_BUDGET`
   pytest workers (default: the CPU cores) and wait at most 10 minutes ([ADR-179](adr/179-host-load-cap-and-test-worker-budget.md)).
@@ -274,6 +275,8 @@ All verbs take `--repo DIR` (default `.`); `plan`, `status`, `report` and `inbox
 | `cplat dispatch prioritize <item>` | pin an item first |
 | `cplat dispatch skip <item> --reason <text>` | hold an item |
 | `cplat dispatch hold <item> --reason <text> \| --clear` | hold an item for a caller, or lift it; notifies as `hold`, routed like `stuck` unless `events.hold` is set |
+
+When a `pause --drain` has run out (no unit is open and no remote claim is live), the dispatcher writes one `drained` event to the local event list, once per drain. To wait for it without polling, run `cplat events --follow --kind drained --once`; it exits 0 at the first `drained` event. See [JSON-OUTPUTS.md](JSON-OUTPUTS.md) for the lines.
 
 An item is `#<N>` or `issue-<N>` (the issue), or `spec-<N>`, a zero-padded number (`054`) or the spec id (the spec). A bare number is the spec or the open issue with that number; it is refused (exit 2, nothing changes) when it is both or neither, or when the open issues cannot be read. Write `spec-<N>` or `#<N>` then. Steering takes effect within one cycle (60 seconds) and survives a restart of the loop.
 

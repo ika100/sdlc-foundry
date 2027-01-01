@@ -596,7 +596,12 @@ def wait(repo: Path, commit: str | None, tag: str | None, timeout: float, interv
         return _unknown(verdict.Unknown(e.what, e.reason, recheck)), None, None
     if commit:
         return ci_wait(repo, sha, timeout, interval), sha, f"Commit: {sha}"
-    return tag_wait(repo, str(tag), sha, timeout, interval), sha, f"Tag: {tag}"
+    o = tag_wait(repo, str(tag), sha, timeout, interval)
+    outcome = {"green": "done", "red": "failed", "no_run": "failed"}.get(o.kind)
+    if outcome:                                   # spec 282: UNKNOWN and --commit write nothing
+        import events
+        events.emit("release-finished", repo=_slug(repo), ref=str(tag), outcome=outcome)
+    return o, sha, f"Tag: {tag}"
 
 
 def wait_data(o: Outcome, sha: str | None, tag: str | None) -> dict:

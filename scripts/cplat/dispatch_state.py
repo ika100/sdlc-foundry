@@ -135,7 +135,7 @@ def empty() -> dict:
             "steering": {"paused": None, "slots": None, "pinned": [], "skipped": {}, "holds": {},
                          "budget_today": None, "caller_holds": {}},
             "build": None, "ledger": {}, "counted": {}, "checks": {}, "snapshot": {}, "last_cycle": {},
-            "events": [], "history": [], "days": {}, "seq": {}}
+            "drain": None, "events": [], "history": [], "days": {}, "seq": {}}
 
 
 def _complete(doc: dict) -> dict:
@@ -244,12 +244,22 @@ def next_unit(slug: str, key: str) -> str:
 
 def pause(slug: str, drain: bool = False) -> str:
     mode = "drain" if drain else "pause"
-    update(slug, lambda st: st["steering"].update(paused=mode))
+
+    def go(st: dict) -> None:
+        if not drain:
+            st["drain"] = None
+        elif st["steering"].get("paused") != "drain" or not isinstance(st.get("drain"), dict):
+            st["drain"] = {"since": utc_stamp(), "written": None}
+        st["steering"].update(paused=mode)
+    update(slug, go)
     return mode
 
 
 def resume(slug: str) -> None:
-    update(slug, lambda st: st["steering"].update(paused=None))
+    def go(st: dict) -> None:
+        st["drain"] = None
+        st["steering"].update(paused=None)
+    update(slug, go)
 
 
 def resume_item(slug: str, key: str) -> None:

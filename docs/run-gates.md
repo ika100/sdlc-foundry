@@ -144,7 +144,7 @@ The final gate is never selective. Before a PR is marked ready or landed, `devbo
 - **A refused merge is waited for.** When GitHub refuses the merge because a required check is pending or the head moved, the land waits for the checks of the current head again. It does so at most 3 times inside the merge lock, then stops with `merge refused 3 times: <reason>`.
 - **A ship's land sends a hand-written conflict back to the build.** `cplat component ship land` exits 3 with `back to build:`; the build re-plans the tasks that touch the paths on top of `main`, rebuilds, verifies and lands again. One land re-plan per run, then it stops with cause `decision` ([ADR-166](adr/166-land-conflict-goes-back-to-build.md)). `cplat pr wait --merge` outside a ship is unchanged.
 - **Renumbering.** When another PR took the same ADR or rule number, the land renumbers yours and prints `renumbered ADR-<old> to ADR-<n> (<k> references)` or `renumbered R<old> to R<new> in <path> (<k> references)`. A conflict in any other part of the ADR index or the rule register stays a human decision.
-- **Everything else is a person's decision.** A conflict in any other file, a rebase or a force-push stops the run with "rebase is a human decision", and the merge attempt that stopped is aborted so the branch holds no half-merged state.
+- **Everything else.** A ship's land sends a conflict in any other file back to the build, or stops as "could not be brought up to main". Elsewhere it stops with "rebase is a human decision". A stopped merge is aborted.
 
 ## What a run no longer asks
 

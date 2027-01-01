@@ -1,0 +1,2 @@
+**The `TIMEOUT:` line of a long `cplat quiet test-fast` says how far the run is, so a slow healthy run is not escalated as hung (#1898).** It now names the tests ended so far and how long ago the last one ended, how long the last full run took (a run of a few files is never compared with it), and that cplat itself stops a hung run (one test without an end for 3 minutes, or no test ended for 10 minutes), so a run that still progresses must not be escalated.
+Caused by: unknown

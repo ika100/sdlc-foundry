@@ -794,6 +794,22 @@ def dispatch_wait(repo: str, item: str, spec: str | None, reason: str, start: da
                                "run_id": f"wait-{secrets.token_hex(6)}", "at": _iso(utcnow()), **data}])
 
 
+def _end_event(rec: dict) -> None:
+    """Write the local event of a finished run (spec 282); a run inside a benchmark and a wait write none. Never raises."""
+    try:
+        if rec.get("benchmark_of") or rec.get("kind") in ("wait", "pr-wait"):
+            return
+        events = importlib.import_module("events")
+        if rec.get("kind") == "benchmark":
+            events.emit("benchmark-finished", repo=rec.get("repo"), ref=rec.get("run_id"),
+                        outcome="done" if rec.get("outcome") == "done" else "failed")
+        else:
+            events.emit("run-ended", repo=rec.get("repo"), ref=rec.get("run_id"),
+                        run_kind=rec.get("kind"), outcome=str(rec.get("outcome")))
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def finish(run_id: str | None, outcome: str, *, escalation: dict | None = None, fields: dict | None = None) -> str | None:
     """End the run: close open phases, set ended_at/outcome/escalation (+ `fields`), redact, buffer, flush.
 
@@ -847,6 +863,7 @@ def finish(run_id: str | None, outcome: str, *, escalation: dict | None = None, 
                 importlib.import_module("evidence").forget(rec.get("repo"))
     except Exception as e:  # noqa: BLE001
         return _emit(_warning(f"recording failed: {type(e).__name__}: {e}", buffered_count(), dropped))
+    _end_event(rec)
     problem = None
     try:
         res = flush(budget=max(0.0, BUDGET_SECONDS - (monotonic() - t0)))

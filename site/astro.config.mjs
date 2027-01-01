@@ -11,7 +11,7 @@ const base = '/sdlc-foundry';
 const redirectMap = Object.fromEntries(Object.entries(redirects).map(([from, to]) => [`/${from}/`, `${base}/${to}/`]));
 
 const description =
-  'An agentic SDLC platform: Claude Code agents, slash commands and Copier templates that take a product from idea to Kubernetes via GitOps: secrets, Postgres, OpenTelemetry and Kyverno guard rails are one declaration each.';
+  'An open-source AI SDLC platform: Claude Code agents, slash commands and Copier templates that take a product from idea to Kubernetes via GitOps: secrets, Postgres, OpenTelemetry and Kyverno guard rails are one declaration each.';
 
 export default defineConfig({
   site: 'https://ika100.github.io',
@@ -69,7 +69,7 @@ export default defineConfig({
             codeRepository: 'https://github.com/ika100/sdlc-foundry',
             license: 'https://www.apache.org/licenses/LICENSE-2.0',
             programmingLanguage: ['Python', 'TypeScript'],
-            keywords: 'Claude Code, GitOps, Kubernetes, Argo CD, Copier, platform engineering, OpenTelemetry, Kyverno',
+            keywords: 'AI SDLC, AI-native SDLC, agentic SDLC, spec-driven development, Claude Code, GitOps, Kubernetes, Argo CD, Copier, platform engineering, OpenTelemetry, Kyverno',
           }),
         },
         // a picture of the docs opens full size in a new tab (they fit the column instead of scrolling sideways)
@@ -79,7 +79,7 @@ export default defineConfig({
             "document.addEventListener('click',e=>{const i=e.target.closest('.sl-markdown-content img[src*=\"/img/\"], .map img');"
             + "if(i&&!i.closest('a')){window.open(i.currentSrc||i.src,'_blank','noopener');}});",
         },
-        { tag: 'meta', attrs: { name: 'keywords', content: 'claude code, gitops, kubernetes, argocd, copier, devbox, platform engineering, opentelemetry, kyverno' } },
+        { tag: 'meta', attrs: { name: 'keywords', content: 'ai sdlc, ai-native sdlc, agentic sdlc, spec-driven development, claude code, gitops, kubernetes, argocd, copier, devbox, platform engineering, opentelemetry, kyverno' } },
       ],
       plugins: [starlightLinksValidator({ errorOnRelativeLinks: false, errorOnInvalidHashes: false })],
       sidebar: [

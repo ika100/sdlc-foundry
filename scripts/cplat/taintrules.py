@@ -493,7 +493,7 @@ def publishes(tool: str, tool_input: dict[str, Any]) -> str | None:
 
 # ---------------- the guard ----------------
 
-_CLEAR = re.compile(r"cplat\s+taint\s+clear")
+_CLEAR = re.compile(r"""(?:["'][^"']*/|\S*/|["'])?cplat["']?\s+taint\s+clear""")   # also the launcher's full path (#1921)
 _RECORD_DIR = "/cplat-taint/"
 
 

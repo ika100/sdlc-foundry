@@ -5,6 +5,9 @@
 #   otherwise                         -> <args> alone          (e.g. a test file or node id)
 set -euo pipefail
 
+if [ -z "${TEST_FAST_WORKERS:-}" ] && [ -z "${CI:-}" ]; then   # #1954: a run outside cplat quiet takes its share too
+  exec python3 scripts/claim-workers.py bash "$0" "$@"
+fi
 workers="${TEST_FAST_WORKERS:-auto}"   # cplat quiet sizes it by the machine load (#1119)
 
 named=0

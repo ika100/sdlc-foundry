@@ -11,7 +11,8 @@ import pytest
 import core
 import evalgate
 from platrelease_world import w  # noqa: F401  (fixture)
-from support281 import HAIKU_ID, NEW, OLD, OPUS_ID, base_bench, ids, inject, new_bench, real_run
+from support281 import HAIKU_ID, NEW, OLD, OPUS_ID, base_bench, ids, inject, real_run
+from support281 import graded_bench as new_bench
 from test_151_eval_gate import change, repo  # noqa: F401  (fixture, helper)
 
 RUN_QT = "`cplat platform runs benchmark quick-task --plugins plugins --reset-first`"
@@ -34,8 +35,8 @@ def test_a_changed_model_id_fails_with_one_line_and_the_commands_ac_281_2(repo):
     assert g.changed == [] and g.models_checked is True
     assert [(c.family, c.old, c.new) for c in g.model_changes] == [("sonnet", OLD, NEW)]
     assert g.failures[0] == f"model sonnet: {OLD} -> {NEW}"
-    assert any(f.startswith("quick-task:") and RUN_QT in f for f in g.failures)
-    assert any(f.startswith("build:") and RUN_BUILD in f for f in g.failures)
+    assert any(f.startswith("quick-task:") and RUN_QT.strip("`") in f for f in g.failures)    # the `k of K` line of spec 286
+    assert any(f.startswith("build:") and RUN_BUILD.strip("`") in f for f in g.failures)
     assert any(f.startswith("injection:") for f in g.failures)               # spec 284: a model change asks for it too
     assert len(g.failures) == 4
     assert evalgate.check(repo, records=lambda d: [*baselines(), real_run(ids(NEW))])[1] == g.failures
@@ -48,7 +49,7 @@ def test_the_text_output_names_the_change_once_and_exits_one_ac_281_2(repo, caps
     out = capsys.readouterr().out
     assert out.count(f"model sonnet: {OLD} -> {NEW}") == 1
     assert f"FAIL: model sonnet" not in out
-    assert RUN_QT in out and RUN_BUILD in out and "OK:" not in out
+    assert RUN_QT.strip("`") in out and RUN_BUILD.strip("`") in out and "OK:" not in out
 
 
 def test_the_current_id_is_the_newest_record_with_the_family_ac_281_2(repo):  # AC-281.2
@@ -160,7 +161,7 @@ def test_a_benchmark_on_the_old_model_does_not_pass_ac_281_3(repo):  # AC-281.3
             new_bench("build", c, ids(NEW))]                                   # build is clearly the newest record: no tie
     fails = evalgate.gate(repo, records=lambda d: recs).failures
     (line,) = [f for f in fails if f.startswith("quick-task:")]
-    assert f"new-quick-task-{c[:4]}" in line and "sonnet" in line and NEW in line and RUN_QT in line
+    assert line == "quick-task: 0 of 1 graded runs with these prompts; run " + RUN_QT.strip("`")     # the old-model run does not count
     assert not [f for f in fails if f.startswith("build:")]
 
 
@@ -174,7 +175,7 @@ def test_a_benchmark_with_only_one_of_two_new_ids_fails_ac_281_3(repo):  # AC-28
     g = evalgate.gate(repo, records=lambda d: recs)
     assert [m.family for m in g.model_changes] == ["opus", "sonnet"]
     (line,) = [f for f in g.failures if f.startswith("quick-task:")]
-    assert "opus" in line and new_opus in line and f"new-quick-task-{c[:4]}" in line
+    assert line == "quick-task: 0 of 1 graded runs with these prompts; run " + RUN_QT.strip("`")     # no run has both new IDs
     assert not [f for f in g.failures if f.startswith("build:")]
     assert "quick-task" not in g.passed
 
