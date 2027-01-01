@@ -15,9 +15,14 @@ from pathlib import Path
 _GIT_CONFIG = (("gc.auto", "0"), ("maintenance.auto", "false"))
 
 
+def tmp_root() -> Path:
+    """`/tmp`; `CPLAT_UNIT_TMP_ROOT` moves it (a test run puts it inside its own temp folder, so it leaves nothing behind, #1899)."""
+    return Path(os.environ.get("CPLAT_UNIT_TMP_ROOT") or "/tmp")
+
+
 def tmp_dir(worktree: Path | str) -> Path:
     digest = hashlib.sha1(os.path.realpath(worktree).encode()).hexdigest()[:10]   # noqa: S324  (a name, not a secret)
-    return Path("/tmp") / f"cplat-{digest}"
+    return tmp_root() / f"cplat-{digest}"
 
 
 def unit_env(worktree: Path | str, env: dict[str, str]) -> dict[str, str]:
