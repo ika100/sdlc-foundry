@@ -14,7 +14,7 @@ import pytest
 
 import cplat
 import core
-from support_298 import (OWNER, RUNNER, FakeGh, capture_settings, is_package_delete, is_repo_delete, module, platform_repo,
+from support_298 import (OWNER, RUNNER, CaptureWorld, FakeGh, capture_settings, is_package_delete, is_repo_delete, module, platform_repo,
                          reachable, settings_file)
 
 CFG = {"owner": OWNER, "runner": RUNNER}
@@ -307,6 +307,52 @@ def test_the_login_message_comes_once_and_before_the_first_call(fake, tmp_path, 
     assert (cap.out + cap.err).count(sentence) == 1
     if spoken:
         assert spoken[0] <= min(c["t"] for c in fake.calls())
+
+
+@pytest.mark.parametrize("limited", [False, True])
+def test_a_capture_says_which_repository_uses_the_full_login_before_its_first_call(tmp_path, monkeypatch, capsys, limited):  # AC-298.7
+    """The real capture (not `--check`): create, push, read and removal calls carry the person's login, never the App token."""
+    ghaccess = module("ghaccess")
+    monkeypatch.setattr(module("gate_capture_gh"), "_ANNOUNCED", set())
+    monkeypatch.setattr(ghaccess, "_ANNOUNCED", set())
+    monkeypatch.setenv("GH_TOKEN", "ghs_apptoken0123456789")
+    monkeypatch.delenv("CPLAT_GH_LOGIN", raising=False)
+    monkeypatch.delenv("CPLAT_GH_ACCESS", raising=False)
+    if limited:
+        monkeypatch.setenv("CPLAT_GH_ACCESS", "limited:sys")
+    world = CaptureWorld(tmp_path, monkeypatch)
+    spoken: list[tuple[float, str]] = []
+    real_print = builtins.print
+
+    def spy(*args, **kwargs):
+        spoken.append((time.time(), " ".join(str(a) for a in args)))
+        real_print(*args, **kwargs)
+
+    monkeypatch.setattr(builtins, "print", spy)
+    out = module("gate_refresh").refresh(world.repo)
+    monkeypatch.setattr(builtins, "print", real_print)
+    assert out.code == 0, out.lines
+    name = world.created()
+    slug = f"{OWNER}/{name}"
+    sentence = f"using your full GitHub login: capture gate samples in {slug}"
+    cap = capsys.readouterr()
+    text = "\n".join([*out.lines, cap.out, cap.err])
+    assert text.count(sentence) == 1
+    assert "ghs_apptoken" not in text
+
+    gh_calls = world.fake.calls()
+    pushes = world.git_pushes()
+    assert [p["refs"] for p in pushes] == [["main"], ["capture"], ["main"], ["v0.1.0"]]
+    assert any(c["args"][:2] == ["repo", "create"] for c in gh_calls)
+    assert any(is_package_delete(j) for j in world.fake.joined()) and any(is_repo_delete(j) for j in world.fake.joined())
+    assert gh_calls and all(c["login"] == "1" for c in gh_calls)
+    assert all(p["login"] == "1" for p in pushes)
+    assert "CPLAT_GH_LOGIN" not in os.environ
+
+    # before the first call of the refresh itself (the preflight's `api -i user` only asks whether a capture is possible)
+    first = min([c["t"] for c in gh_calls if c["args"] != ["api", "-i", "user"]] + [p["t"] for p in pushes])
+    said = [t for t, s in spoken if sentence in s]
+    assert said and said[0] <= first
 
 
 def test_a_gh_call_outside_the_refresh_keeps_the_app_token(fake, tmp_path, monkeypatch):  # AC-298.7

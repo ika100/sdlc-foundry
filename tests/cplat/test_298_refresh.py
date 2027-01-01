@@ -4,15 +4,18 @@ the `capture()` seam, `Outcome`) and the CLI. The capture seam and the preflight
 import datetime as dt
 import json
 import re
+import subprocess
+import sys
 from datetime import timedelta
+from pathlib import Path
 
 import pytest
 import yaml
 
 import cplat
 import waitdetach
-from support_298 import (BASE_TEXT, MANIFEST, NEXT_STEP, OWNER, RUNNER, WORKFLOW, FakeGh, capture_settings, change_workflow, git, module,
-                         platform_repo, reachable, settings_file)
+from support_298 import (BASE_TEXT, LOG_TEXT, MANIFEST, NEXT_STEP, OWNER, RUN_ID, RUNNER, WORKFLOW, CaptureWorld, FakeGh, capture_settings,
+                         change_workflow, git, is_repo_delete, module, platform_repo, reachable, settings_file)
 
 CAPTURED = f"captured 14 gate samples; the repository {OWNER}/gate-capture-20261231t120000z-abc123 is removed"
 NOW = dt.datetime.now(dt.timezone.utc)
@@ -102,6 +105,77 @@ def test_a_scan_line_change_is_captured_in_the_account_and_on_the_runner_set_for
     assert [c for c in seams["calls"] if c[0] == "capture"] == [("capture", OWNER, RUNNER)]
 
 
+def test_the_real_capture_renders_the_commit_sets_the_runner_and_captures_the_pr_main_and_tag_runs(tmp_path, monkeypatch):  # AC-298.1
+    """The whole pipeline of gate_refresh.py with only `gh`, `copier` and the github.com remote faked."""
+    monkeypatch.delenv("CPLAT_GH_ACCESS", raising=False)
+    world = CaptureWorld(tmp_path, monkeypatch)
+    repo, fake = world.repo, world.fake
+    scan_commit = git(repo, "rev-parse", "HEAD")
+    out = module("gate_refresh").refresh(repo)
+    assert out.code == 0, out.lines
+    name = world.created()
+    slug, remote = f"{OWNER}/{name}", world.remote(name)
+
+    # rendered from the current commit: the committed workflow, not the working tree
+    [copier] = [json.loads(ln) for ln in world.copier_log.read_text().splitlines()]
+    assert f"github_org={OWNER}" in copier
+    assert git(remote, "show", "main:.github/workflows/ci.yml") == git(repo, "show", f"{scan_commit}:{WORKFLOW}")
+    assert "UNCOMMITTED.txt" not in git(remote, "ls-tree", "-r", "--name-only", "main")
+
+    # the runner and the image matrix are the repository's variables, set before the first push
+    variables = {}
+    for call in fake.calls():
+        if call["args"][:2] == ["variable", "set"]:
+            assert ["-R", slug] == call["args"][3:5]
+            variables[call["args"][2]] = call["args"][call["args"].index("--body") + 1]
+    assert variables["CI_RUNNER"] == RUNNER
+    assert json.loads(variables["CI_DOCKER_MATRIX"]) == [{"arch": "amd64", "runner": RUNNER}]
+    variable_times = [c["t"] for c in fake.calls() if c["args"][:2] == ["variable", "set"]]
+    pushes = world.git_pushes()
+    assert max(variable_times) <= min(p["t"] for p in pushes)
+
+    # the pull request: a branch with a change, opened against main, its run waited for before main moves
+    [pr] = [c for c in fake.calls() if c["args"][:2] == ["pr", "create"]]
+    assert pr["args"][pr["args"].index("--head") + 1] == "capture" and pr["args"][pr["args"].index("--base") + 1] == "main"
+    assert [p["refs"] for p in pushes] == [["main"], ["capture"], ["main"], ["v0.1.0"]]
+    pr_wait = [c for c in fake.calls() if c["args"][:2] == ["run", "list"] and "pull_request" in c["args"] and "capture" in c["args"]]
+    assert pr_wait and pr["t"] < min(c["t"] for c in pr_wait) < pushes[2]["t"]
+
+    # main is the merge of that branch (its run reuses the pull request's image); the tag is on that commit
+    sha = git(remote, "rev-parse", "main")
+    assert len(git(remote, "log", "-1", "--format=%P", "main").split()) == 2
+    assert git(remote, "log", "-1", "--format=%s", "main").startswith("Merge pull request #1")
+    assert git(remote, "rev-parse", "capture") in git(remote, "log", "-1", "--format=%P", "main").split()
+    assert git(remote, "rev-parse", "v0.1.0^{commit}") == sha
+    assert not git(remote, "diff", "--stat", "main", "v0.1.0")
+
+    # the samples are taken from the main run of that commit and from the run of the tag
+    joined = fake.joined()
+    assert any("run list" in j and "--event push" in j and "--branch main" in j and f"--commit {sha}" in j for j in joined)
+    assert any("run list" in j and "--event push" in j and "--branch v0.1.0" in j for j in joined)
+    assert any("run download" in j and "image-scan-amd64" in j for j in joined)
+    assert any("run download" in j and "image-scan-release" in j for j in joined)
+    assert any(f"commits/{sha}" in j for j in joined)
+
+    # the commit: only the samples and their manifest, with sign-off; the line says how many and that the repository is gone
+    assert git(repo, "rev-parse", "HEAD~1") == scan_commit
+    assert git(repo, "log", "-1", "--format=%s") == "chore(gates): capture the gate samples (spec 298)"
+    assert "Signed-off-by:" in git(repo, "log", "-1", "--format=%B")
+    paths = git(repo, "show", "--name-only", "--format=", "HEAD").splitlines()
+    assert paths and all(p.startswith("tests/cplat/fixtures/gates/") for p in paths) and MANIFEST in paths
+    assert git(repo, "status", "--porcelain", "--untracked-files=no") == ""
+    count = len(manifest(repo)["samples"])
+    assert out.lines[-1] == f"captured {count} gate samples; the repository {slug} is removed"
+    assert any(is_repo_delete(j) and slug in j for j in joined)
+
+    # after it the freshness check passes, and no sample names the account or the repository
+    check = subprocess.run([sys.executable, str(repo / "scripts" / "gate-samples.py"), "check"], capture_output=True, text=True)
+    assert check.returncode == 0, check.stdout + check.stderr
+    for f in (repo / "tests/cplat/fixtures/gates").iterdir():
+        text = f.read_text().lower()
+        assert OWNER not in text and name not in text, f.name
+
+
 def test_a_capture_that_fails_is_returned_unchanged_and_the_committed_samples_stay(repo, seams):  # AC-298.5
     gr = module("gate_refresh")
     line = f'capture failed: job "docker" failed in {OWNER}/gate-capture-x; log: /tmp/pr-1.log'
@@ -111,6 +185,24 @@ def test_a_capture_that_fails_is_returned_unchanged_and_the_committed_samples_st
     out = gr.refresh(repo)
     assert out.code == 1 and out.lines[-1] == line
     assert git(repo, "rev-parse", "HEAD") == head and (repo / MANIFEST).read_text() == before
+
+
+def test_a_failed_ci_job_is_one_exit_1_line_with_the_kept_log_and_the_samples_stay(tmp_path, monkeypatch):  # AC-298.5
+    """The real `_wait`: a job that fails in the temporary repository, with only `gh` and the remote faked."""
+    monkeypatch.delenv("CPLAT_GH_ACCESS", raising=False)
+    world = CaptureWorld(tmp_path, monkeypatch, failed_job="failure")
+    repo = world.repo
+    head, before = git(repo, "rev-parse", "HEAD"), (repo / MANIFEST).read_text()
+    out = module("gate_refresh").refresh(repo)
+    name = world.created()
+    common = Path(git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    log = common / "cplat-gate-capture" / name / f"pr-{RUN_ID}.log"
+    assert out.code == 1
+    assert out.lines == [f'capture failed: job "docker" failed in {OWNER}/{name}; log: {log}']
+    assert log.read_text() == LOG_TEXT
+    assert git(repo, "rev-parse", "HEAD") == head and (repo / MANIFEST).read_text() == before
+    assert git(repo, "status", "--porcelain", "--untracked-files=no") == ""
+    assert any(is_repo_delete(j) and f"{OWNER}/{name}" in j for j in world.fake.joined())
 
 
 # ---------------- AC-298.4: leftovers older than 3 hours go first ----------------

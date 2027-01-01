@@ -9,6 +9,7 @@ import hashlib
 import importlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -104,9 +105,15 @@ class FakeGh:
             "with open(os.environ['FAKE_GH_LOG'], 'a') as f:\n"
             "    f.write(json.dumps({'args': args, 'login': os.environ.get('CPLAT_GH_LOGIN'),"
             " 'token': os.environ.get('GH_TOKEN'), 't': time.time()}) + '\\n')\n"
+            "sha_file = os.environ.get('FAKE_GH_SHA', '')\n"
+            "sha = open(sha_file).read().strip() if sha_file and os.path.exists(sha_file) else ''\n"
             "for r in json.load(open(os.environ['FAKE_GH_RULES'])):\n"
             "    if all(s in joined for s in r['match']):\n"
-            "        sys.stdout.write(r.get('stdout', ''))\n"
+            "        for fname, body in (r.get('files') or {}).items():\n"
+            "            if '-D' in args:\n"
+            "                with open(os.path.join(args[args.index('-D') + 1], fname), 'w') as out:\n"
+            "                    out.write(body)\n"
+            "        sys.stdout.write(r.get('stdout', '').replace('{SHA}', sha))\n"
             "        sys.stderr.write(r.get('stderr', ''))\n"
             "        sys.exit(r.get('rc', 0))\n"
             "sys.stderr.write('fake gh: no rule for ' + joined + '\\n')\n"
@@ -119,12 +126,14 @@ class FakeGh:
         monkeypatch.setenv("PATH", f"{self.bin}{os.pathsep}{os.environ.get('PATH', '')}")
         monkeypatch.setenv("FAKE_GH_LOG", str(self.log))
         monkeypatch.setenv("FAKE_GH_RULES", str(self.rules_file))
+        monkeypatch.setenv("FAKE_GH_SHA", str(tmp / "pushed-sha.txt"))
 
     def _save(self) -> None:
         self.rules_file.write_text(json.dumps(self.rules))
 
-    def rule(self, *match: str, stdout: str = "", stderr: str = "", rc: int = 0) -> "FakeGh":
-        self.rules.append({"match": list(match), "stdout": stdout, "stderr": stderr, "rc": rc})
+    def rule(self, *match: str, stdout: str = "", stderr: str = "", rc: int = 0, files: dict | None = None) -> "FakeGh":
+        """`{SHA}` in `stdout` becomes the commit the fake git last pushed; `files` are written into the `-D <dir>` of the call."""
+        self.rules.append({"match": list(match), "stdout": stdout, "stderr": stderr, "rc": rc, "files": files or {}})
         self._save()
         return self
 
@@ -153,3 +162,103 @@ def is_package_delete(joined: str) -> bool:
 
 def is_repo_delete(joined: str) -> bool:
     return "packages" not in joined and ("repo delete" in joined or ("DELETE" in joined and "repos/" in joined))
+
+
+# ---------------- the whole capture against a faked GitHub ----------------
+
+RUN_ID = 101
+LOG_TEXT = "job docker\nstep build\nerror: boom\n"
+SCAN_CHANGED = BASE_TEXT.replace("trivy fs .", "trivy fs --severity HIGH .")
+_RUN = {"databaseId": RUN_ID, "headBranch": "main", "headSha": "{SHA}", "status": "completed", "conclusion": "success", "name": "ci",
+        "event": "push", "url": f"https://github.com/acme/svc/actions/runs/{RUN_ID}", "displayTitle": "t"}
+_FAKE_COPIER = f"""#!{sys.executable}
+import json, os, shutil, subprocess, sys
+a = sys.argv[1:]
+with open(os.environ["FAKE_COPIER_LOG"], "a") as f:
+    f.write(json.dumps(a) + "\\n")
+src, dst = a[-2], a[-1]
+shutil.copytree(src, dst)
+subprocess.run(["git", "init", "-q", "-b", "main", dst], check=True)
+subprocess.run(["git", "-C", dst, "add", "-A"], check=True)
+subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-C", dst, "commit", "-q", "-m", "bootstrap"], check=True)
+"""
+_FAKE_GIT = """#!{python}
+import json, os, subprocess, sys, time
+REAL = {real!r}
+a = sys.argv[1:]
+url = "https://github.com/"
+if a[:1] == ["push"] and len(a) > 1 and a[1].startswith(url):
+    bare = os.path.join(os.environ["FAKE_BARE"], a[1][len(url):])
+    if not os.path.isdir(bare):
+        subprocess.run([REAL, "init", "-q", "--bare", bare], check=True)
+    p = subprocess.run([REAL, "push", "-q", bare, *a[2:]])
+    if p.returncode == 0:
+        head = subprocess.run([REAL, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        with open(os.environ["FAKE_GH_SHA"], "w") as f:
+            f.write(head)
+    with open(os.environ["FAKE_GIT_LOG"], "a") as f:
+        f.write(json.dumps({{"url": a[1], "refs": a[2:], "login": os.environ.get("CPLAT_GH_LOGIN"),
+                            "token": os.environ.get("GH_TOKEN"), "t": time.time()}}) + "\\n")
+    sys.exit(p.returncode)
+os.execv(REAL, [REAL, *a])
+"""
+
+
+class CaptureWorld:
+    """A platform repo, a `gate_capture` setting and a faked GitHub: `gh` answers from rules, `git push` to a github.com URL lands in a
+    local bare repository under `bare/<owner>/<name>.git`, `copier` renders by copying the template it is given."""
+
+    def __init__(self, tmp: Path, monkeypatch, *, owner: str = OWNER, failed_job: str | None = None) -> None:
+        self.owner, self.bare = owner, tmp / "github"
+        real_git = shutil.which("git")
+        settings_file(tmp, monkeypatch, capture_settings(owner=owner))
+        self.fake = FakeGh(tmp, monkeypatch)
+        self.pushes = tmp / "git-pushes.jsonl"
+        self.copier_log = tmp / "copier-calls.jsonl"
+        monkeypatch.setenv("FAKE_BARE", str(self.bare))
+        monkeypatch.setenv("FAKE_GIT_LOG", str(self.pushes))
+        monkeypatch.setenv("FAKE_COPIER_LOG", str(self.copier_log))
+        for name, body in (("git", _FAKE_GIT.format(python=sys.executable, real=real_git)), ("copier", _FAKE_COPIER)):
+            f = self.fake.bin / name
+            f.write_text(with_prelude(body))
+            f.chmod(0o755)
+        job = {"name": "docker", "status": "completed", "conclusion": failed_job or "success", "steps": [{"name": "build"}]}
+        view = {**_RUN, "jobs": [job]}
+        fake = self.fake
+        fake.rule("api -i user", stdout=user_reply(owner))
+        fake.rule("api user --jq", stdout=owner + "\n")
+        fake.rule("--paginate", stdout="[]")
+        fake.rule("run", "view", "--log-failed", stdout=LOG_TEXT)
+        fake.rule("run", "view", stdout=json.dumps(view))
+        fake.rule("run", "list", stdout=json.dumps([_RUN]))
+        fake.rule("run", "download", files={"r.json": json.dumps({"Results": []})})
+        fake.rule("pr", "list", stdout="[]")
+        fake.rule("pr", "create", stdout=f"https://github.com/{owner}/x/pull/1\n")
+        fake.rule("artifacts", stdout=json.dumps({"artifacts": [{"name": "image-scan-amd64"}]}))
+        fake.rule("commits", stdout=json.dumps({"sha": "{SHA}", "commit": {"message": "m"}}))
+        fake.rule("DELETE", "packages", rc=1, stderr="gh: Not Found (HTTP 404)\n")
+        fake.rule("")
+        self.repo = platform_repo(tmp / "platform")
+        (self.repo / "docs").mkdir()
+        (self.repo / "docs" / "CHANGELOG.md").write_text("## [1.0.0] - 2026-12-01\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "changelog")
+        self.change_scan_line()
+        (self.repo / "templates/service-python/UNCOMMITTED.txt").write_text("not in the commit\n")
+
+    def change_scan_line(self) -> str:
+        return change_workflow(self.repo, SCAN_CHANGED)
+
+    def created(self) -> str:
+        """The name of the repository the capture created."""
+        for joined in self.fake.joined():
+            m = re.search(r"repo create \S+/(gate-capture-\d{8}t\d{6}z-[0-9a-f]{6})", joined)
+            if m:
+                return m.group(1)
+        raise AssertionError("no repository was created: " + "; ".join(self.fake.joined()))
+
+    def remote(self, name: str) -> Path:
+        return self.bare / self.owner / f"{name}.git"
+
+    def git_pushes(self) -> list[dict]:
+        return [json.loads(ln) for ln in self.pushes.read_text().splitlines()] if self.pushes.is_file() else []
