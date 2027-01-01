@@ -31,12 +31,14 @@ tasks:
     covers: [AC-298.5, AC-298.8]
     parallel_safe: true
     depends_on: [t3]
+    done: true
   - id: t5
     title: a land re-plan refreshes the gate samples and stops only when no capture is possible
     files: [scripts/cplat/land_replan.py, tests/cplat/test_266_unlisted_files.py, tests/cplat/test_land_replan_unassigned.py]
     covers: [AC-298.9]
     parallel_safe: true
     depends_on: [t3]
+    done: true
   - id: t6
     title: contributor docs and changelog fragment for the gate samples refresh
     files: [CONTRIBUTING.md, docs/auto-merge.md, docs/changelog.d/298-unattended-runs-refresh-stale-gate.added.md]
