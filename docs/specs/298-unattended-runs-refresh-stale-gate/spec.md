@@ -70,6 +70,7 @@ Unattended runs.
 - **A11** (decided by the user, 2026-12-31) Captures use the account and the self-hosted runner of spec 255's private capture, and no paid GitHub Actions minutes (AC-298.1, AC-298.6).
 - Decided by the user (2027-01-01, stop of spec-298.1): test_298_capture_gh.py::test_the_repository_is_created_private_with_the_marker_in_the_creating_call: its FakeGh has no rule for `gh repo create`, so create() correctly raises; approve adding rule("repo","create") to the test? Answer: "The user approved: the fake gh in this test has a rule for repo create. Committed and recorded with test-diff --approve."
 - Decided by the user (2027-01-01, stop of spec-298.1): test_298_refresh.py::test_without_the_setting_the_refresh_creates_nothing_and_exits_3_with_one_line: the seams fixture writes the settings file, so the setting is never missing; approve the test deleting/overriding it? Answer: "The user approved: the test removes the settings file that the fixture wrote and uses the real preflight, which finds no account. Committed and recorded with test-diff --approve; it passes."
+- Decided by the user (2027-01-01, stop of spec-298.1): test_298_refresh.py::test_leftovers_are_listed_before_any_repository_is_created: counts listing calls by text without "create", but leftovers() lists with `--json name,description,createdAt`; change t2 gate_capture_gh.leftovers() to list via `gh api` (no test change)? Answer: "The user approved: change gate_capture_gh.leftovers() to list through gh api as a fix round; the test stays as it is."
 
 ## Notes for the architect
 
@@ -94,3 +95,4 @@ None.
 - 2026-12-31 approved
 - 2027-01-01 answer to the stop of spec-298.1 approved by the user: "The user approved: the fake gh in this test has a rule for repo create. Committed and recorded with test-diff --approve."
 - 2027-01-01 answer to the stop of spec-298.1 approved by the user: "The user approved: the test removes the settings file that the fixture wrote and uses the real preflight, which finds no account. Committed and recorded with test-diff --approve; it passes."
+- 2027-01-01 answer to the stop of spec-298.1 approved by the user: "The user approved: change gate_capture_gh.leftovers() to list through gh api as a fix round; the test stays as it is."
