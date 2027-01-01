@@ -26,15 +26,15 @@ def test_mask_hides_every_token_kind():
 
 def test_a_marker_with_another_id_is_no_leftover(fake):
     listing = ('[{"name": "gate-capture-20261231t110000z-bbbbbb", "description": "cplat-gate-capture:cccccc",'
-               ' "createdAt": "2026-12-31T11:00:00Z"}]')
-    fake.rule("repo", "list", stdout=listing)
+               ' "created_at": "2026-12-31T11:00:00Z"}]')
+    fake.rule("repos?", stdout=listing)
     assert gh.leftovers(OWNER, NOW) == []
 
 
 def test_a_leftover_has_age_and_images(fake):
     listing = ('[{"name": "gate-capture-20261231t110000z-bbbbbb", "description": "cplat-gate-capture:bbbbbb",'
-               ' "createdAt": "2026-12-31T11:00:00Z"}]')
-    fake.rule("repo", "list", stdout=listing)
+               ' "created_at": "2026-12-31T11:00:00Z"}]')
+    fake.rule("repos?", stdout=listing)
     fake.rule("packages", stdout="{}")
     [one] = gh.leftovers(OWNER, NOW)
     assert one["repo"] == f"{OWNER}/gate-capture-20261231t110000z-bbbbbb" and one["age_minutes"] == 60
