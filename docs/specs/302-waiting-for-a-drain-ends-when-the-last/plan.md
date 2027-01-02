@@ -17,6 +17,7 @@ tasks:
     covers: [AC-302.1, AC-302.4, AC-302.5]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: dispatch wait ends a drain that is over, status shows drained since
     files: [scripts/cplat/dispatch_view.py, scripts/cplat/dispatch_status_text.py, docs/JSON-OUTPUTS.md, tests/cplat/support_json_outputs.py]
