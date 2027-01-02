@@ -25,8 +25,8 @@ A record also holds a `usage` section ([ADR-035](adr/035-token-usage-from-sessio
   - `build` is two phases: `/component:plan 900`, then `/component:build 900`.
   - `runs report --benchmarks` shows median tokens and cost per workflow and platform version.
   - `ship` merges and deploys to the sample's dev, so the command then resets the sample repo to the pinned revision (force-push of its main branch). `--reset-first` repairs a sample left bad by a failed reset.
-  - Benchmark runs never count in the normal report.
-  - Each workflow reuses one clone, `~/.local/state/sdlc-foundry/runs/benchmark/<workflow>`, reset before every run; earlier PRs, branches and tags stay.
+  - Benchmark and `comparison` runs ([ADR-193](adr/193-comparison-runs-stay-out-of-gates.md)) never count in the normal report or a gate.
+  - Each workflow reuses one clone, `~/.local/state/sdlc-foundry/runs/benchmark/<workflow>`, reset before every run.
   - Trust the clone once (`cd` there, run `claude`, accept the dialog), because Claude Code ignores a repo's permission rules in an untrusted folder. The benchmark refuses to start before.
   - A run is `done` only with its result: a new open PR for `quick-task` and `build`, a new merged PR for `ship`. Otherwise it is `failed` and `result_check` says why.
 
