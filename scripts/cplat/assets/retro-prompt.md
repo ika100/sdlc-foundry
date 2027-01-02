@@ -35,6 +35,8 @@ Rules:
   without a matching ref is dropped.
 - Prefer `covers` over a new spec: when an open spec or an open issue already covers the finding, name it.
 - A prompt change names an agent and shape that is a row of `agents.rows`, and cites its metrics.
-- Write no repo names, no spec ids of consumer repos, and no text copied from the report's reason, check or cause
-  texts in any field. Describe the finding in your own words, with counts.
+- A `failure_causes.<class>` ref in the evidence index (a class with at least 3 reviewed runs) may support a spec
+  proposal. It counts toward the limit of {max_specs} specs.
+- Write no repo names, no spec ids of consumer repos, and no text copied from the report's reason, check, cause or
+  review finding texts in any field. Describe the finding in your own words, with counts.
 - Edit no other file and run no commands. Write only `proposals.json`.

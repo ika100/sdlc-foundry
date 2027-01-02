@@ -32,7 +32,7 @@ jobs run). They also run next to the [cluster](GLOSSARY.md#cluster) they deploy 
 
 ## What the runner image needs
 
-The workflows assume what a GitHub-hosted Ubuntu runner has, except where noted:
+The workflows assume what a GitHub-hosted Ubuntu runner has, except where noted. The runner application must be v2.327.1 or later (Node 24), which the pinned Docker actions (`metadata-action` v6 and the others) need.
 
 - **devbox and Nix.** The `devbox-install-action` step runs only on GitHub-hosted runners
   (`runner.environment == 'github-hosted'`); a self-hosted image must ship devbox and a Nix the runner user can use.

@@ -19,6 +19,7 @@ from pathlib import Path
 
 import runs
 import runs_bench as rb
+import runs_review
 import transcripts
 import usage_cost
 from core import PlatformError
@@ -248,7 +249,7 @@ def one_run(task: dict, base: Path, ns: argparse.Namespace, n: int) -> dict:
     if reset == "failed":
         raise PlatformError(f"reset of the sample system failed: {note}; the benchmark record was written",
                             hint=f"cplat platform runs benchmark {WORKFLOW} --reset-first")
-    return {"outcome": outcome, "check": check, **whole, "repos": per_repo, "plugins": plugin_info}
+    return {"run_id": rid, "outcome": outcome, "check": check, **whole, "repos": per_repo, "plugins": plugin_info}
 
 
 def _minutes(s: float) -> str:
@@ -332,4 +333,7 @@ def main(argv: list[str]) -> int:
                                                              if results[0].get("plugins") else ", installed plugins"))
     for line in report(results):
         print(line)
+    for r in results:   # spec 287: the review of each run, as the last lines
+        if line := runs_review.after(r.get("run_id")):
+            print(line)
     return 0 if all(r["outcome"] == "done" for r in results) else 1

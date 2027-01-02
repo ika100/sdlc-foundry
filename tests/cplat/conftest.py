@@ -397,6 +397,12 @@ def no_plugin_check(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def reviewer_off(monkeypatch):
+    """spec 287: no test starts a reviewer session; the tests of spec 287 remove it."""
+    monkeypatch.setenv("CPLAT_REVIEW", "off")
+
+
+@pytest.fixture(autouse=True)
 def no_longer_give_up_cap(monkeypatch):
     """A longer `cplat quiet` cap of the developer's shell never reaches a test: tests lower the cap through the module."""
     monkeypatch.delenv("CPLAT_QUIET_GIVE_UP_SECONDS", raising=False)

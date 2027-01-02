@@ -1,7 +1,7 @@
 ---
 spec_id: 287-failed-benchmark-and-journey-runs-get-a
 title: Failed benchmark and journey runs get a transcript review
-status: approved
+status: done
 priority: P1
 shape: platform
 docs: needed
@@ -52,6 +52,8 @@ The cause classes. A review names exactly one of: `platform-defect` (a platform 
 - **A7** A cause class needs at least 3 runs in the week before a proposal may be based on it (other option: 2 runs in each of two weeks; affects AC-287.8).
 - **A8** The public issue lists run ids per class, as AC-090.11 already allows run ids (other option: counts only; affects AC-287.7).
 - **A9** At most 20 reviews per ISO week, each at most 10 minutes on `haiku`; selected runs beyond the cap stay pending (decided by you 2026-12-27; affects AC-287.1, AC-287.2).
+- Decided by the user (2027-01-01, stop of spec-287.1): Should the 300-char cut test use readable text (test change via build-test-approval) instead of "x"*500? Answer: "Yes, use normal words as the sample text. The change is approved, committed and recorded."
+- Decided by the user (2027-01-01, stop of spec-287.1): Or should findings be exempt from the long-string redaction rule? Answer: "No, the secret filter stays as it is: redaction first, then the cut to 300 characters."
 
 ## Notes for the architect
 
@@ -67,3 +69,7 @@ The cause classes. A review names exactly one of: `platform-defect` (a platform 
 - 2026-12-27 priority P1 proposed: P1: normal bug or feature
 - 2026-12-27 open question answered: weekly cap of 20 reviews (10 min each on haiku), now A9
 - 2026-12-28 approved
+- 2027-01-01 building
+- 2027-01-01 answer to the stop of spec-287.1 approved by the user: "Yes, use normal words as the sample text. The change is approved, committed and recorded."
+- 2027-01-01 answer to the stop of spec-287.1 approved by the user: "No, the secret filter stays as it is: redaction first, then the cut to 300 characters."
+- 2027-01-01 done
