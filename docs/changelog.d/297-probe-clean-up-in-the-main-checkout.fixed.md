@@ -1,0 +1,2 @@
+**The subagent probe of the preflight removes its agent worktrees when the run works in a linked worktree (spec 297).** Claude Code creates the worktrees of subagents in the clone's main checkout, but the probe looked for them only in the run's own worktree. A dispatcher unit then stopped with `the probe left the worktree list, the branch list changed`. The probe now also removes the worktrees its own agents ran in, wherever Claude Code created them; agent worktrees of other sessions stay.
+Caused by: #1964
