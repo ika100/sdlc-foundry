@@ -16,12 +16,10 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 |---|---|---|---|---|
 | [224-a-merge-queue-tests-ready-e2e-changes](specs/224-a-merge-queue-tests-ready-e2e-changes/spec.md) — A merge queue tests ready e2e changes together | P1 | approved | 8 |  |
 | [259-workers-without-http-and-migrations](specs/259-workers-without-http-and-migrations/spec.md) — Workers without HTTP and migrations before rollout | P1 | approved | 10 |  |
-| [271-the-dispatcher-raises-idle-slow-and](specs/271-the-dispatcher-raises-idle-slow-and/spec.md) — The dispatcher raises idle, slow and unanswered needs | P1 | approved | 11 |  |
 | [283-events-and-status-show-state-changes-and](specs/283-events-and-status-show-state-changes-and/spec.md) — Events and status show state changes and progress | P1 | approved | 11 |  |
 | [287-failed-benchmark-and-journey-runs-get-a](specs/287-failed-benchmark-and-journey-runs-get-a/spec.md) — Failed benchmark and journey runs get a transcript review | P1 | approved | 8 |  |
 | [290-each-release-audits-the-reader-pages](specs/290-each-release-audits-the-reader-pages/spec.md) — Each release audits the reader pages against its changes | P1 | approved | 8 |  |
 | [291-benchmark-runs-compare-plain-light-and](specs/291-benchmark-runs-compare-plain-light-and/spec.md) — Benchmark runs compare plain, light and full setups | P1 | approved | 13 |  |
-| [300-open-stops-are-shown-and-asked-in-the](specs/300-open-stops-are-shown-and-asked-in-the/spec.md) — Open stops are shown and asked in the Claude session | P1 | approved | 7 |  |
 | [302-waiting-for-a-drain-ends-when-the-last](specs/302-waiting-for-a-drain-ends-when-the-last/spec.md) — Waiting for a drain ends when the last unit has ended | P1 | approved | 6 | #1762 |
 | [278-an-approved-amendment-reopens-only-the](specs/278-an-approved-amendment-reopens-only-the/spec.md) — An approved amendment reopens only the tasks it touches | P2 | approved | 9 | #1659 |
 | [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 7 |  |
@@ -259,6 +257,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [268-a-targeted-test-run-seeds-the-wheel](specs/268-a-targeted-test-run-seeds-the-wheel/spec.md) — A targeted test run seeds the wheel cache only when needed | P1 | done | 7 |  |
 | [269-mid-build-test-and-criterion-changes-are](specs/269-mid-build-test-and-criterion-changes-are/spec.md) — Mid-build test and criterion changes are approved once | P1 | done | 11 | #1596, #1595, #1567 |
 | [270-ship-units-run-in-parallel-slots](specs/270-ship-units-run-in-parallel-slots/spec.md) — Ship units run in parallel slots | P1 | done | 12 |  |
+| [271-the-dispatcher-raises-idle-slow-and](specs/271-the-dispatcher-raises-idle-slow-and/spec.md) — The dispatcher raises idle, slow and unanswered needs | P1 | done | 11 |  |
 | [272-the-dispatcher-status-shows-slots-queue](specs/272-the-dispatcher-status-shows-slots-queue/spec.md) — The dispatcher status shows slots, queue order and why | P1 | done | 11 |  |
 | [273-the-local-web-console-is-removed](specs/273-the-local-web-console-is-removed/spec.md) — The local web console is removed | P1 | done | 9 | #1556 |
 | [274-the-4-x-commands-and-migration-are](specs/274-the-4-x-commands-and-migration-are/spec.md) — The 4.x commands and migration are removed | P1 | done | 8 |  |
@@ -278,6 +277,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [296-apply-a-recorded-approval-for-a-frozen](specs/296-apply-a-recorded-approval-for-a-frozen/spec.md) — Apply a recorded approval for a frozen test change | P1 | done | 9 | #1811 |
 | [297-probe-subagent-commands-before-an](specs/297-probe-subagent-commands-before-an/spec.md) — Probe subagent commands before an unattended unit | P1 | done | 8 | #1811 |
 | [298-unattended-runs-refresh-stale-gate](specs/298-unattended-runs-refresh-stale-gate/spec.md) — Unattended runs refresh stale gate samples | P1 | done | 9 | #1603 |
+| [300-open-stops-are-shown-and-asked-in-the](specs/300-open-stops-are-shown-and-asked-in-the/spec.md) — Open stops are shown and asked in the Claude session | P1 | done | 7 |  |
 | [005-report-a-platform-problem-without](specs/005-report-a-platform-problem-without/spec.md) — Report a platform problem without leaking secrets | P2 | done | 3 |  |
 | [026-guard-rails-before-merge-and-in-the](specs/026-guard-rails-before-merge-and-in-the/spec.md) — Guard rails before merge and in the cluster | P2 | done | 2 |  |
 | [036-plans-are-approved-before-they-are-built](specs/036-plans-are-approved-before-they-are-built/spec.md) — Plans are approved before they are built | P2 | superseded | 4 |  |

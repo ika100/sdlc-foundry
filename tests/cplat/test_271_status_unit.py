@@ -53,6 +53,18 @@ def test_the_json_rows_carry_kind_item_since_and_text(home):
         {"kind": "reminder", "item": "#42", "since": "2026-12-21T04:10:00", "text": "reminder 2 of 3"}]
 
 
+def test_a_reminder_shows_its_since_else_its_first(home):
+    wd = _watchdog()
+    wd["reminders"]["escalation:1"]["since"] = "2026-12-21T05:00:00"
+    ds.update(SLUG, lambda st: st.update(watchdog=wd))
+    rows = dv.status_doc(home, SLUG, dispatch_policy.load(home))["watchdog"]
+    assert [r["since"] for r in rows if r["kind"] == "reminder"] == ["2026-12-21T05:00:00"]
+    del wd["reminders"]["escalation:1"]["since"]
+    ds.update(SLUG, lambda st: st.update(watchdog=wd))
+    rows = dv.status_doc(home, SLUG, dispatch_policy.load(home))["watchdog"]
+    assert [r["since"] for r in rows if r["kind"] == "reminder"] == ["2026-12-21T04:10:00"]
+
+
 def test_plan_text_shows_the_watchdog_leaves_as_defaults(home):
     doc = dv.plan_doc(home, SLUG, dispatch_policy.load(home), [])
     text = dv.render_plan(doc)
