@@ -16,7 +16,6 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 |---|---|---|---|---|
 | [224-a-merge-queue-tests-ready-e2e-changes](specs/224-a-merge-queue-tests-ready-e2e-changes/spec.md) — A merge queue tests ready e2e changes together | P1 | approved | 8 |  |
 | [259-workers-without-http-and-migrations](specs/259-workers-without-http-and-migrations/spec.md) — Workers without HTTP and migrations before rollout | P1 | approved | 10 |  |
-| [271-the-dispatcher-raises-idle-slow-and](specs/271-the-dispatcher-raises-idle-slow-and/spec.md) — The dispatcher raises idle, slow and unanswered needs | P1 | approved | 11 |  |
 | [283-events-and-status-show-state-changes-and](specs/283-events-and-status-show-state-changes-and/spec.md) — Events and status show state changes and progress | P1 | approved | 11 |  |
 | [287-failed-benchmark-and-journey-runs-get-a](specs/287-failed-benchmark-and-journey-runs-get-a/spec.md) — Failed benchmark and journey runs get a transcript review | P1 | approved | 8 |  |
 | [290-each-release-audits-the-reader-pages](specs/290-each-release-audits-the-reader-pages/spec.md) — Each release audits the reader pages against its changes | P1 | approved | 8 |  |
@@ -258,6 +257,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [268-a-targeted-test-run-seeds-the-wheel](specs/268-a-targeted-test-run-seeds-the-wheel/spec.md) — A targeted test run seeds the wheel cache only when needed | P1 | done | 7 |  |
 | [269-mid-build-test-and-criterion-changes-are](specs/269-mid-build-test-and-criterion-changes-are/spec.md) — Mid-build test and criterion changes are approved once | P1 | done | 11 | #1596, #1595, #1567 |
 | [270-ship-units-run-in-parallel-slots](specs/270-ship-units-run-in-parallel-slots/spec.md) — Ship units run in parallel slots | P1 | done | 12 |  |
+| [271-the-dispatcher-raises-idle-slow-and](specs/271-the-dispatcher-raises-idle-slow-and/spec.md) — The dispatcher raises idle, slow and unanswered needs | P1 | done | 11 |  |
 | [272-the-dispatcher-status-shows-slots-queue](specs/272-the-dispatcher-status-shows-slots-queue/spec.md) — The dispatcher status shows slots, queue order and why | P1 | done | 11 |  |
 | [273-the-local-web-console-is-removed](specs/273-the-local-web-console-is-removed/spec.md) — The local web console is removed | P1 | done | 9 | #1556 |
 | [274-the-4-x-commands-and-migration-are](specs/274-the-4-x-commands-and-migration-are/spec.md) — The 4.x commands and migration are removed | P1 | done | 8 |  |
