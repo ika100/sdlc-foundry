@@ -73,3 +73,4 @@ None.
 - 2027-01-01 approved
 - 2027-01-02 building
 - 2027-01-02 done
+- 2027-01-02 correction C1 approved by the user: tests/cplat/test_302_drain_wait.py (sha256 c89fff8f89cef97a18c9996eab2002b082068f5e4e4d64b4646e88bd7cfb59f7)
