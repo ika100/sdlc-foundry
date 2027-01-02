@@ -125,6 +125,9 @@ class Env:
         def git(*args: str) -> None:
             subprocess.run(["git", *args], cwd=wt, check=True, capture_output=True, env=ident)
         git("init", "-q", "-b", "main")
+        # a repo-local identity: the later `git commit -s` of `cplat dispatch answer` runs in the ambient environment
+        git("config", "user.name", "t")
+        git("config", "user.email", "t@example.com")
         ended = utc(now_utc() - timedelta(hours=1))
         if key.startswith("issue-"):
             (wt / "f.txt").write_text("x\n")
