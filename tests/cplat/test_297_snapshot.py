@@ -137,6 +137,8 @@ def test_from_a_linked_worktree_only_the_probes_own_copies_in_the_main_checkout_
     w.snap.clean_up(unit, before, [str(mine), str(unit)])
     assert other.is_dir() and "worktree-agent-tester" in git_out(w.repo, "branch", "--list")
     assert unit.is_dir() and "feature/unit" in git_out(w.repo, "branch", "--list")
+    w.snap.clean_up(unit, before, ["agent-tester"])          # the folder name alone is enough
+    assert w.snap.differences(unit, before) == []
 
 
 def test_clean_up_never_raises_ac_297_4(w):  # AC-297.4

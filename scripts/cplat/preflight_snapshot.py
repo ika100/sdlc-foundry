@@ -115,12 +115,12 @@ def _main_root(repo: Path) -> Path:
 def clean_up(repo: Path, before: Snapshot, agents: Iterable[str] = ()) -> None:
     """Remove the probe's footprint. Never raises: the caller's `finally` must reach `differences`.
 
-    `agents`: the worktrees the probe's agents said they ran in. In the main checkout of a linked worktree only these are the
-    probe's: other sessions of the clone keep their agent worktrees in the same folder."""
+    `agents`: the worktrees of the probe's agents, as path or folder name. In the main checkout of a linked worktree only these
+    are the probe's: other sessions of the clone keep their agent worktrees in the same folder."""
     try:
         root = _worktree_root(repo).resolve()
         main = _main_root(repo).resolve()
-        mine = {str(Path(a).resolve()) for a in agents}
+        mine = {str(main / Path(a).name) for a in agents}
         known = {p for p, _ in before.worktrees}
         gone: list[str] = []
         for path, branch in _worktrees(repo):

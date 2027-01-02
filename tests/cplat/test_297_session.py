@@ -1,5 +1,6 @@
 """Spec 297 acceptance tests: the probe session (`preflight_session`): AC-297.2 (argv and prompt), AC-297.3 (the verdict from the
 stream), AC-297.5 (the limits and the usage)."""
+import json
 import os
 import signal
 import time
@@ -211,3 +212,30 @@ def test_the_session_is_read_line_by_line_and_a_clean_exit_is_not_a_timeout_ac_2
     script.chmod(0o755)
     out = ps().REAL_RUN([str(script)], tmp_path, dict(os.environ))
     assert out.lines == ['{"type": "result"}'] and "oops" in out.stderr and out.returncode == 0 and not out.timed_out
+
+
+# ---------------- the agents' worktrees are known from their start, whatever they reply ----------------
+
+def started(call, agent_id):
+    return json.dumps({"type": "system", "subtype": "task_started", "task_id": agent_id, "tool_use_id": call})
+
+
+def call(call_id, type_):
+    return json.dumps({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": call_id, "name": "Agent", "input": {"subagent_type": type_}}]}})
+
+
+def reply(call_id, text):
+    return json.dumps({"type": "user", "message": {"content": [
+        {"type": "tool_result", "tool_use_id": call_id, "content": [{"type": "text", "text": text}]}]}})
+
+
+def test_the_worktrees_of_agents_started_in_the_background_are_known():
+    lines = [call("t1", "svc:coder"), started("t1", "a1"), reply("t1", "Async agent launched successfully.\nagentId: a1")]
+    assert verdict(lines).copies == ["agent-a1"]
+    assert verdict(lines, timed_out=True, returncode=None).copies == ["agent-a1"]      # no agent has replied yet
+
+
+def test_an_indented_report_still_names_the_folder():
+    lines = [call("t1", "svc:coder"), started("t1", "a1"), reply("t1", "The report follows:\n  cwd: /r/agent-a1\n  done")]
+    assert verdict(lines).worktrees == {"coder": "/r/agent-a1"}

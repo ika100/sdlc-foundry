@@ -71,6 +71,7 @@ class Verdict:
     worktrees: dict[str, str] = field(default_factory=dict)
     error: str = ""
     usage: dict = field(default_factory=dict)
+    copies: list[str] = field(default_factory=list)     # folder names of the agents' worktrees, known from their start on
 
 
 def probe_model(repo: Path, coordinator: str | None) -> str | None:
@@ -178,8 +179,16 @@ def _blocks(msg: dict) -> list[dict]:
     return [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
 
 
+def _started(msgs: list[dict]) -> dict[str, str]:
+    """Agent call id -> folder name of its worktree, from Claude Code's own start event: the agent's reply comes later, or never
+    when the probe is stopped, and its wording is the model's."""
+    return {m["tool_use_id"]: f"agent-{m['task_id']}" for m in msgs
+            if m.get("type") == "system" and m.get("subtype") == "task_started" and m.get("tool_use_id") and m.get("task_id")}
+
+
 def verdict(outcome: Outcome, probes: list[RoleProbe]) -> Verdict:
     msgs = _messages(outcome.lines)
+    started = _started(msgs)
     result = next((m for m in reversed(msgs) if m.get("type") == "result"), None)
     agents: dict[str, RoleProbe] = {}          # Agent call id -> probe
     for m in msgs:
@@ -204,7 +213,8 @@ def verdict(outcome: Outcome, probes: list[RoleProbe]) -> Verdict:
     stderr_last = _last(outcome.stderr)
     said = _last(str((result or {}).get("result") or "")) if result and (result.get("is_error") or not agents) else ""
     error = stderr_last or said
-    base = Verdict("error", [], {}, error, usage)
+    copies = list(started.values())
+    base = Verdict("error", [], {}, error, usage, copies)
     if outcome.timed_out or (result or {}).get("subtype") == "error_max_budget_usd":
         base.state = "limit"
         return base
@@ -226,7 +236,7 @@ def verdict(outcome: Outcome, probes: list[RoleProbe]) -> Verdict:
         if is_err or aid in denials:
             refusals.append(Refusal(p.role, "", "", _last(text or str(denials.get(aid, {}).get("message", ""))), "not-started"))
             continue
-        m = re.search(r"^cwd:\s*(.+)$", text, re.M)
+        m = re.search(r"^\s*cwd:\s*(.+)$", text, re.M)      # Claude Code indents an agent's report
         where = m.group(1).strip() if m else ""
         if where:
             worktrees[p.role] = where
@@ -243,4 +253,4 @@ def verdict(outcome: Outcome, probes: list[RoleProbe]) -> Verdict:
                 refusals.append(Refusal(p.role, command, where, _last(text or str(denials[bid].get("message", ""))), "refused"))
             elif is_err and REFUSAL.search(text):
                 refusals.append(Refusal(p.role, command, where, _last(text), "refused"))
-    return Verdict("refused" if refusals else "passed", refusals, worktrees, "", usage)
+    return Verdict("refused" if refusals else "passed", refusals, worktrees, "", usage, copies)
