@@ -1,7 +1,7 @@
 ---
 spec_id: 291-benchmark-runs-compare-plain-light-and
 title: Benchmark runs compare plain, light and full setups
-status: approved
+status: done
 priority: P1
 shape: platform
 docs: needed
@@ -127,3 +127,5 @@ What the `due-dates` statement asks for, and its hidden tests check, each point 
 - 2026-12-29 names and texts the comparison adds are neutral and checked before the first session; the private copy of `todo-api` starts from one new commit without the older history: AC-291.13 added, AC-291.6 and the text on the candidate tasks clarified, one non-goal and A27 to A30 added, notes for the architect changed
 - 2026-12-29 approved
 - 2026-12-30 answer to the stop of spec-291.1 approved by the user: "t9 is built, tested and committed on the branch (a152c4ec): reference checks pass on the original and the adopted revision, 72 tests passed. No permission was widened. Go on with the open tasks."
+- 2027-01-02 building
+- 2027-01-02 done
