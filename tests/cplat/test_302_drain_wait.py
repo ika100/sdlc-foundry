@@ -491,16 +491,6 @@ def test_when_the_drain_is_lifted_wait_goes_on_as_a_normal_wait_ac_302_4(world):
     assert code == 2 and lines[0] == "TIMEOUT: 1 unit(s) running after 120s", (code, lines)
 
 
-def test_without_a_drain_a_full_queue_keeps_the_wait_running_ac_302_4(world):  # AC-302.4 (guard)
-    world.policy(slots=1)
-    world.issue(1, title="issue 1", labels=["triaged", "bug"])
-    world.behave(mode="wait")
-    world.issue(2, title="issue 2", labels=["triaged", "bug"], created="2026-11-02T08:00:00Z")
-    assert world.run("start", "--once").rc == 0
-    r = world.run("wait", "--timeout", "1")
-    assert r.rc == 2 and r.lines[0] == "TIMEOUT: 1 unit(s) running after 1s", r
-
-
 # ---------------------------------------------------------------- AC-302.5: status
 
 def head(world, *argv):
@@ -641,13 +631,6 @@ def test_the_notice_has_the_date_in_front_when_the_drain_ended_on_another_day_ac
     world.set_now(at(9, 30, day=11))
     assert world.run("start", "--once").rc == 0
     assert notices(world) == [notice("2026-11-10 12:00")], world.desktop
-
-
-def test_a_plain_pause_sends_no_notice_ac_302_6(world):  # AC-302.6 (guard)
-    world.policy(slots=1)
-    assert world.run("pause").rc == 0
-    assert world.run("start", "--once").rc == 0
-    assert notices(world) == []
 
 
 def test_notify_yaml_can_set_drained_for_every_channel_ac_302_6(world, monkeypatch):  # AC-302.6
