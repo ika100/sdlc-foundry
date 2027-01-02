@@ -1,7 +1,7 @@
 ---
 spec_id: 302-waiting-for-a-drain-ends-when-the-last
 title: Waiting for a drain ends when the last unit has ended
-status: building
+status: done
 priority: P1
 shape: platform
 tracks: [1762]
@@ -72,3 +72,4 @@ None.
 - 2027-01-01 priority P1 given by you
 - 2027-01-01 approved
 - 2027-01-02 building
+- 2027-01-02 done
