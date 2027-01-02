@@ -21,7 +21,7 @@ DRAINING = "draining: running units finish, nothing new starts"
 USE = "(cplat dispatch pause --drain --wait [--timeout S])"
 GONE = "GONE: no dispatcher process runs (cplat dispatch start)"
 LIFTED = "LIFTED: the drain was lifted before it was over"
-DRAIN_PAGE = "| drained_since | string | yes | When the current drain was over (UTC), null when no drain is over. |"
+DRAIN_PAGE = "| `drained_since` | string | yes | When the current drain was over (UTC), null when no drain is over. |"
 
 
 class Time:

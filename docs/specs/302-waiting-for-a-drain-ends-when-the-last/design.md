@@ -75,7 +75,7 @@ A lifted drain simply stops matching 2 and 4. Run record result word for exit 3:
 ### `cplat dispatch status`
 
 - Text: when a drain is over, the first line is `dispatcher: <running (pid N) | not running>  [drain]  drained since <time>`; otherwise unchanged.
-- `--json`: new top-level field `drained_since`: string, nullable — the drain record's `written` (`YYYY-MM-DDTHH:MM:SSZ`) while a drain is current and over, else null. `docs/JSON-OUTPUTS.md` gets the row `| drained_since | string | yes | When the current drain was over (UTC), null when no drain is over. |`.
+- `--json`: new top-level field `drained_since`: string, nullable — the drain record's `written` (`YYYY-MM-DDTHH:MM:SSZ`) while a drain is current and over, else null. `docs/JSON-OUTPUTS.md` gets the row ``| `drained_since` | string | yes | When the current drain was over (UTC), null when no drain is over. |``.
 
 ### Notice `drained`
 

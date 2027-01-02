@@ -180,6 +180,7 @@ The state of one repository's dispatcher: its loop, slots, queue, held and escal
 | `loop.running` | boolean | no | Whether the loop runs. |
 | `loop.pid` | integer | yes | The process id of the loop, null when it does not run. |
 | `paused` | string | yes | Since when the dispatcher is paused, null when it is not. |
+| `drained_since` | string | yes | When the current drain was over (UTC), null when no drain is over. |
 | `slots` | object | no | The slots for parallel work. |
 | `slots.total` | integer | no | The number of slots. |
 | `slots.ship` | object | no | The ship units against `ship_slots`. |

@@ -24,6 +24,7 @@ tasks:
     covers: [AC-302.4, AC-302.5]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t4
     title: The drained notice through the dispatcher's notify pass
     files: [scripts/cplat/dispatch_notify.py, scripts/cplat/notify_config.py, scripts/cplat/notify.py, scripts/cplat/dispatch_cycle.py, docs/notifications.md]
