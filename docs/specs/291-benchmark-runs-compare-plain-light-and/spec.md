@@ -1,7 +1,7 @@
 ---
 spec_id: 291-benchmark-runs-compare-plain-light-and
 title: Benchmark runs compare plain, light and full setups
-status: done
+status: building
 priority: P1
 shape: platform
 docs: needed
@@ -129,3 +129,4 @@ What the `due-dates` statement asks for, and its hidden tests check, each point 
 - 2026-12-30 answer to the stop of spec-291.1 approved by the user: "t9 is built, tested and committed on the branch (a152c4ec): reference checks pass on the original and the adopted revision, 72 tests passed. No permission was widened. Go on with the open tasks."
 - 2027-01-02 building
 - 2027-01-02 done
+- 2027-01-02 back to building: re-plan after a land conflict (spec 266)
