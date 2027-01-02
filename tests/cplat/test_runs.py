@@ -137,12 +137,12 @@ def store(mem, monkeypatch):
 
 def stored(s):
     """Records in the store (follow-up lines excluded), oldest first."""
-    out = [json.loads(text) for path, text in sorted(s.files.items()) if ".filed." not in path]
+    out = [r for r in (json.loads(text) for _, text in sorted(s.files.items())) if "followup" not in r]
     return sorted(out, key=lambda r: (r["ended_at"], bool(r.get("resumes"))))   # frozen clock: a resumed run comes after its parent
 
 
 def followups(s):
-    return [json.loads(text) for path, text in sorted(s.files.items()) if ".filed." in path]
+    return [r for r in (json.loads(text) for _, text in sorted(s.files.items())) if "followup" in r]
 
 
 def buffered_lines():

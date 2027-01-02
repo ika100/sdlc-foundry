@@ -18,7 +18,6 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [259-workers-without-http-and-migrations](specs/259-workers-without-http-and-migrations/spec.md) — Workers without HTTP and migrations before rollout | P1 | approved | 10 |  |
 | [283-events-and-status-show-state-changes-and](specs/283-events-and-status-show-state-changes-and/spec.md) — Events and status show state changes and progress | P1 | approved | 11 |  |
 | [290-each-release-audits-the-reader-pages](specs/290-each-release-audits-the-reader-pages/spec.md) — Each release audits the reader pages against its changes | P1 | approved | 8 |  |
-| [291-benchmark-runs-compare-plain-light-and](specs/291-benchmark-runs-compare-plain-light-and/spec.md) — Benchmark runs compare plain, light and full setups | P1 | approved | 13 |  |
 | [278-an-approved-amendment-reopens-only-the](specs/278-an-approved-amendment-reopens-only-the/spec.md) — An approved amendment reopens only the tasks it touches | P2 | approved | 9 | #1659 |
 | [001-create-a-repo-of-any-shape-with-one](specs/001-create-a-repo-of-any-shape-with-one/spec.md) — Create a repo of any shape with one command | P0 | done | 7 |  |
 | [002-generated-repos-enable-their-plugins](specs/002-generated-repos-enable-their-plugins/spec.md) — Generated repos enable their plugins automatically | P0 | done | 2 |  |
@@ -270,6 +269,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [286-benchmark-runs-are-graded-by-hidden](specs/286-benchmark-runs-are-graded-by-hidden/spec.md) — Benchmark runs are graded by hidden tests | P1 | done | 9 |  |
 | [287-failed-benchmark-and-journey-runs-get-a](specs/287-failed-benchmark-and-journey-runs-get-a/spec.md) — Failed benchmark and journey runs get a transcript review | P1 | done | 8 |  |
 | [289-feature-prs-state-their-docs-and-e2e-doc](specs/289-feature-prs-state-their-docs-and-e2e-doc/spec.md) — Feature PRs state their docs and e2e doc samples run | P1 | done | 8 |  |
+| [291-benchmark-runs-compare-plain-light-and](specs/291-benchmark-runs-compare-plain-light-and/spec.md) — Benchmark runs compare plain, light and full setups | P1 | done | 13 |  |
 | [292-one-session-builds-a-single-repo-change](specs/292-one-session-builds-a-single-repo-change/spec.md) — One session builds a single-repo change, as an option | P1 | done | 11 |  |
 | [294-the-one-session-fault-check-tries-every](specs/294-the-one-session-fault-check-tries-every/spec.md) — The one-session fault check tries every fault it can | P1 | done | 6 |  |
 | [295-re-plan-a-pr-that-conflicts-with-main](specs/295-re-plan-a-pr-that-conflicts-with-main/spec.md) — Re-plan a PR that conflicts with main automatically | P1 | done | 7 | #1811 |

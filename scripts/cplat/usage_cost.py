@@ -36,6 +36,11 @@ def _lookup(prices: Prices, model: str) -> dict[str, float] | None:
     return prices.models[max(keys, key=len)] if keys else None
 
 
+def exact(prices: Prices, model: str) -> dict[str, float] | None:
+    """The entry for exactly this model ID; no prefix match, so an older model's price is never used (spec 291)."""
+    return prices.models.get(model)
+
+
 def model_cost(prices: Prices, model: str, input: int, output: int, cache_read: int, cache_write: int,
                cache_write_1h: int = 0) -> float | None:
     """`cache_write_1h` is the part of `cache_write` written for an hour, priced at `cache_write_1h` (2x input)."""

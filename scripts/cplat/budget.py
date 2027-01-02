@@ -223,15 +223,19 @@ def work_key(repo: Path, refs: list[str] | str | None, fallback: str) -> str:
     return f"{repo_key(repo)}:{'+'.join(sorted(ids)) if ids else fallback}"
 
 
+def _first_line(prompt: str) -> str:
+    """Spec 291: only the first line names the command and its specs; a longer prompt carries a statement after it."""
+    return prompt.strip().split("\n", 1)[0]
+
+
 def spec_refs(prompt: str) -> list[str]:
-    args = re.sub(r"^\s*/\S+", "", prompt)
+    args = re.sub(r"^\s*/\S+", "", _first_line(prompt))
     return [t for t in re.split(r"[\s,]+", args) if re.match(r"\d", t)]
 
 
 def ships_in(prompt: str) -> int:
     """How many ships a headless prompt covers: the spec numbers after the command (`/component:ship 102 103` -> 2), at least 1."""
-    args = re.sub(r"^\s*/\S+", "", prompt)
-    return max(1, sum(1 for t in re.split(r"[\s,]+", args) if re.match(r"\d", t)))
+    return max(1, len(spec_refs(prompt)))
 
 
 # ---------------- the ledger ----------------

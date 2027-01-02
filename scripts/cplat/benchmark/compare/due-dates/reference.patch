@@ -1,0 +1,367 @@
+diff --git a/src/todo_api/errors.py b/src/todo_api/errors.py
+--- a/src/todo_api/errors.py
++++ b/src/todo_api/errors.py
+@@ -13,6 +13,7 @@ from todo_api.metrics import ERROR_COUNT
+ MSG_TITLE_REQUIRED = "Title is required"
+ MSG_TITLE_TOO_LONG = "Title must be at most 200 characters"
+ MSG_INVALID_REQUEST = "Request body is invalid"
++MSG_DUE_ON_INVALID = "due_on must be a real date written YYYY-MM-DD"
+ MSG_TODO_NOT_FOUND = "This todo no longer exists"
+ MSG_UNAVAILABLE = "Todos are unavailable, please try again"
+
+diff --git a/src/todo_api/todos/repository.py b/src/todo_api/todos/repository.py
+--- a/src/todo_api/todos/repository.py
++++ b/src/todo_api/todos/repository.py
+@@ -4,12 +4,14 @@ from __future__ import annotations
+
+ import uuid
+ from dataclasses import dataclass
+-from datetime import datetime
++from datetime import date, datetime
+ from uuid import UUID
+
+ from psycopg import AsyncConnection
+ from psycopg.rows import class_row
+
++# The ALTER is the migration: a database written by an earlier version gets the column on the
++# next start, under the schema lock, with no manual step. Existing rows keep NULL = no due date.
+ SCHEMA_SQL = """
+ CREATE TABLE IF NOT EXISTS todos (
+     id         uuid        PRIMARY KEY,
+@@ -18,8 +20,11 @@ CREATE TABLE IF NOT EXISTS todos (
+     created_at timestamptz NOT NULL DEFAULT date_trunc('milliseconds', clock_timestamp())
+ );
+ CREATE INDEX IF NOT EXISTS todos_created_at_id_idx ON todos (created_at, id);
++ALTER TABLE todos ADD COLUMN IF NOT EXISTS due_on date;
+ """
+
++COLUMNS = "id, title, done, created_at, due_on"
++
+
+ @dataclass(frozen=True)
+ class Todo:
+@@ -27,19 +32,36 @@ class Todo:
+     title: str
+     done: bool
+     created_at: datetime
++    due_on: date | None = None
+
+
+-async def list_todos(conn: AsyncConnection) -> list[Todo]:
++async def list_todos(
++    conn: AsyncConnection,
++    *,
++    done: bool | None = None,
++    due_before: date | None = None,
++    sort_due: bool = False,
++) -> list[Todo]:
++    where: list[str] = []
++    params: list[object] = []
++    if done is not None:
++        where.append("done = %s")
++        params.append(done)
++    if due_before is not None:
++        where.append("due_on < %s")  # a NULL date never matches
++        params.append(due_before)
++    clause = f" WHERE {' AND '.join(where)}" if where else ""
++    order = "due_on ASC NULLS LAST, created_at, id" if sort_due else "created_at, id"
+     async with conn.cursor(row_factory=class_row(Todo)) as cur:
+-        await cur.execute("SELECT id, title, done, created_at FROM todos ORDER BY created_at, id")
++        await cur.execute(f"SELECT {COLUMNS} FROM todos{clause} ORDER BY {order}", params)  # noqa: S608
+         return await cur.fetchall()
+
+
+-async def create_todo(conn: AsyncConnection, title: str) -> Todo:
++async def create_todo(conn: AsyncConnection, title: str, due_on: date | None = None) -> Todo:
+     async with conn.cursor(row_factory=class_row(Todo)) as cur:
+         await cur.execute(
+-            "INSERT INTO todos (id, title) VALUES (%s, %s) RETURNING id, title, done, created_at",
+-            (uuid.uuid4(), title),
++            f"INSERT INTO todos (id, title, due_on) VALUES (%s, %s, %s) RETURNING {COLUMNS}",  # noqa: S608
++            (uuid.uuid4(), title, due_on),
+         )
+         row = await cur.fetchone()
+     if row is None:
+@@ -48,15 +70,25 @@ async def create_todo(conn: AsyncConnection, title: str) -> Todo:
+
+
+ async def update_todo(
+-    conn: AsyncConnection, todo_id: UUID, *, title: str | None, done: bool | None
++    conn: AsyncConnection,
++    todo_id: UUID,
++    *,
++    title: str | None,
++    done: bool | None,
++    due_set: bool = False,
++    due_on: date | None = None,
+ ) -> Todo | None:
+-    """Change title and/or done in one UPDATE; None keeps the stored value."""
++    """Change title, done and/or due_on in one UPDATE; None keeps the stored title and done.
++
++    due_set tells "not in the request" (keep the date) from "due_on: null" (remove it).
++    """
+     async with conn.cursor(row_factory=class_row(Todo)) as cur:
+         await cur.execute(
+             "UPDATE todos SET title = COALESCE(%s::text, title), "
+-            "done = COALESCE(%s::boolean, done) "
+-            "WHERE id = %s RETURNING id, title, done, created_at",
+-            (title, done, todo_id),
++            "done = COALESCE(%s::boolean, done), "
++            "due_on = CASE WHEN %s::boolean THEN %s::date ELSE due_on END "
++            f"WHERE id = %s RETURNING {COLUMNS}",  # noqa: S608
++            (title, done, due_set, due_on, todo_id),
+         )
+         return await cur.fetchone()
+
+diff --git a/src/todo_api/todos/router.py b/src/todo_api/todos/router.py
+--- a/src/todo_api/todos/router.py
++++ b/src/todo_api/todos/router.py
+@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse, Response
+ from todo_api.errors import MSG_TODO_NOT_FOUND, ApiError
+ from todo_api.todos import repository
+ from todo_api.todos.repository import Todo
+-from todo_api.todos.validation import parse_create, parse_id, parse_patch
++from todo_api.todos.validation import parse_create_request, parse_id, parse_list_query, parse_patch
+
+ router = APIRouter(prefix="/todos")
+
+@@ -19,12 +19,15 @@ router = APIRouter(prefix="/todos")
+ def to_json(todo: Todo) -> dict[str, Any]:
+     created = todo.created_at.astimezone(UTC)
+     stamp = created.strftime("%Y-%m-%dT%H:%M:%S") + f".{created.microsecond // 1000:03d}Z"
+-    return {
++    body: dict[str, Any] = {
+         "id": str(todo.id).lower(),
+         "title": todo.title,
+         "done": todo.done,
+         "created_at": stamp,
+     }
++    if todo.due_on is not None:
++        body["due_on"] = todo.due_on.isoformat()
++    return body
+
+
+ def _not_found() -> ApiError:
+@@ -33,16 +36,23 @@ def _not_found() -> ApiError:
+
+ @router.get("")
+ async def list_todos(request: Request) -> JSONResponse:
+-    todos = await request.app.state.db.run(repository.list_todos)
++    query = parse_list_query(request.query_params)
++
++    async def op(conn: Any) -> list[Todo]:
++        return await repository.list_todos(
++            conn, done=query.done, due_before=query.due_before, sort_due=query.sort_due
++        )
++
++    todos = await request.app.state.db.run(op)
+     return JSONResponse([to_json(t) for t in todos])
+
+
+ @router.post("")
+ async def create_todo(request: Request) -> JSONResponse:
+-    title = parse_create(await request.body())
++    req = parse_create_request(await request.body())
+
+     async def op(conn: Any) -> Todo:
+-        return await repository.create_todo(conn, title)
++        return await repository.create_todo(conn, req.title, req.due_on)
+
+     todo = await request.app.state.db.run(op)
+     return JSONResponse(to_json(todo), status_code=201)
+@@ -56,7 +66,14 @@ async def patch_todo(todo_id: str, request: Request) -> JSONResponse:
+         raise _not_found()
+
+     async def op(conn: Any) -> Todo | None:
+-        return await repository.update_todo(conn, parsed, title=req.title, done=req.done)
++        return await repository.update_todo(
++            conn,
++            parsed,
++            title=req.title,
++            done=req.done,
++            due_set=req.due_set,
++            due_on=req.due_on,
++        )
+
+     todo = await request.app.state.db.run(op)
+     if todo is None:
+diff --git a/src/todo_api/todos/validation.py b/src/todo_api/todos/validation.py
+--- a/src/todo_api/todos/validation.py
++++ b/src/todo_api/todos/validation.py
+@@ -3,19 +3,43 @@
+ from __future__ import annotations
+
+ import json
++import re
+ from dataclasses import dataclass
++from datetime import date
+ from typing import Any
+ from uuid import UUID
+
+-from todo_api.errors import MSG_INVALID_REQUEST, MSG_TITLE_REQUIRED, MSG_TITLE_TOO_LONG, ApiError
++from todo_api.errors import (
++    MSG_DUE_ON_INVALID,
++    MSG_INVALID_REQUEST,
++    MSG_TITLE_REQUIRED,
++    MSG_TITLE_TOO_LONG,
++    ApiError,
++)
+
+ MAX_TITLE_LENGTH = 200
++_DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
++
++
++@dataclass(frozen=True)
++class CreateRequest:
++    title: str  # stripped
++    due_on: date | None  # None = no due date
+
+
+ @dataclass(frozen=True)
+ class PatchRequest:
+     title: str | None  # stripped; None = not in the request
+     done: bool | None  # None = not in the request
++    due_set: bool = False  # True = "due_on" is in the request (null removes the date)
++    due_on: date | None = None
++
++
++@dataclass(frozen=True)
++class ListQuery:
++    done: bool | None = None
++    due_before: date | None = None
++    sort_due: bool = False
+
+
+ def _invalid() -> ApiError:
+@@ -45,15 +69,40 @@ def _parse_title(value: object) -> str:
+     return stripped
+
+
++def _date(value: object) -> date | None:
++    """A real calendar date written YYYY-MM-DD, else None."""
++    if not isinstance(value, str) or _DATE_RE.fullmatch(value) is None:
++        return None
++    try:
++        return date.fromisoformat(value)
++    except ValueError:
++        return None
++
++
++def _parse_due(value: object) -> date:
++    parsed = _date(value)
++    if parsed is None:
++        raise ApiError(422, "due_on_invalid", MSG_DUE_ON_INVALID)
++    return parsed
++
++
++def parse_create_request(raw: bytes) -> CreateRequest:
++    """Return the title and optional due date of a POST /todos body or raise ApiError."""
++    data = _load_object(raw)
++    title = _parse_title(data.get("title"))
++    due = data.get("due_on")
++    return CreateRequest(title=title, due_on=None if due is None else _parse_due(due))
++
++
+ def parse_create(raw: bytes) -> str:
+     """Return the stripped title of a POST /todos body or raise ApiError."""
+-    return _parse_title(_load_object(raw).get("title"))
++    return parse_create_request(raw).title
+
+
+ def parse_patch(raw: bytes) -> PatchRequest:
+     """Return the fields of a PATCH /todos/{id} body or raise ApiError."""
+     data = _load_object(raw)
+-    if "title" not in data and "done" not in data:
++    if "title" not in data and "done" not in data and "due_on" not in data:
+         raise _invalid()
+     done: bool | None = None
+     if "done" in data:
+@@ -61,7 +110,32 @@ def parse_patch(raw: bytes) -> PatchRequest:
+             raise _invalid()
+         done = data["done"]
+     title = _parse_title(data["title"]) if "title" in data else None
+-    return PatchRequest(title=title, done=done)
++    due_set = "due_on" in data
++    due = data.get("due_on")
++    due_on = None if due is None else _parse_due(due)
++    return PatchRequest(title=title, done=done, due_set=due_set, due_on=due_on)
++
++
++def parse_list_query(params: Any) -> ListQuery:
++    """Return the filters and sort of a GET /todos query string or raise ApiError."""
++    done: bool | None = None
++    due_before: date | None = None
++    sort_due = False
++    if "done" in params:
++        values = params.getlist("done")
++        if len(values) != 1 or values[0] not in ("true", "false"):
++            raise _invalid()
++        done = values[0] == "true"
++    if "due_before" in params:
++        values = params.getlist("due_before")
++        due_before = _date(values[0]) if len(values) == 1 else None
++        if due_before is None:
++            raise _invalid()
++    if "sort" in params:
++        if params.getlist("sort") != ["due_on"]:
++            raise _invalid()
++        sort_due = True
++    return ListQuery(done=done, due_before=due_before, sort_due=sort_due)
+
+
+ def parse_id(value: str) -> UUID | None:
+diff --git a/tests/unit/test_due_on_validation.py b/tests/unit/test_due_on_validation.py
+new file mode 100644
+--- /dev/null
++++ b/tests/unit/test_due_on_validation.py
+@@ -0,0 +1,50 @@
++from datetime import date
++
++import pytest
++
++from todo_api.errors import ApiError
++from todo_api.todos.validation import PatchRequest, parse_create_request, parse_list_query, parse_patch
++
++
++def test_parse_create_request_reads_an_optional_date() -> None:
++    assert parse_create_request(b'{"title": " a "}').due_on is None
++    assert parse_create_request(b'{"title": "a", "due_on": null}').due_on is None
++    assert parse_create_request(b'{"title": "a", "due_on": "2028-02-29"}').due_on == date(2028, 2, 29)
++
++
++@pytest.mark.parametrize("value", ['"2027-02-29"', '"2027-2-1"', '""', "20270201", "true", "[]"])
++def test_parse_create_request_rejects_a_bad_date(value: str) -> None:
++    with pytest.raises(ApiError) as exc:
++        parse_create_request(('{"title": "a", "due_on": ' + value + "}").encode())
++    assert exc.value.code == "due_on_invalid"
++
++
++def test_parse_patch_tells_a_missing_date_from_null() -> None:
++    assert parse_patch(b'{"title": "a"}') == PatchRequest(title="a", done=None)
++    assert parse_patch(b'{"due_on": null}') == PatchRequest(title=None, done=None, due_set=True, due_on=None)
++    assert parse_patch(b'{"due_on": "2027-01-02"}') == PatchRequest(
++        title=None, done=None, due_set=True, due_on=date(2027, 1, 2)
++    )
++
++
++def test_parse_patch_rejects_a_bad_date_with_valid_fields() -> None:
++    with pytest.raises(ApiError) as exc:
++        parse_patch(b'{"title": "a", "done": true, "due_on": "2027-02-29"}')
++    assert exc.value.code == "due_on_invalid"
++
++
++class _Params(dict):
++    def getlist(self, key: str) -> list[str]:
++        return list(self[key]) if key in self else []
++
++
++@pytest.mark.parametrize("params", [{"done": ["yes"]}, {"done": ["1"]}, {"due_before": ["2027-2-1"]}, {"sort": ["x"]}])
++def test_parse_list_query_rejects_other_values(params: dict) -> None:
++    with pytest.raises(ApiError) as exc:
++        parse_list_query(_Params(params))
++    assert exc.value.code == "invalid_request"
++
++
++def test_parse_list_query_accepts_the_filters_and_the_sort() -> None:
++    query = parse_list_query(_Params({"done": ["false"], "due_before": ["2027-03-01"], "sort": ["due_on"]}))
++    assert (query.done, query.due_before, query.sort_due) == (False, date(2027, 3, 1), True)

@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "limits": {"minutes": 240, "cost_usd": 15, "max_cost_usd": 120},
+  "candidates": [
+    {
+      "name": "build",
+      "kind": "todo-api",
+      "sample": {
+        "repo": "ika100-demo/todo-service",
+        "files_of": "136a96f10f74d692a34401627873c8a0b76bcea9",
+        "tree": "30b12cb935a516fe1c8dc84a6da50a8276856247"
+      },
+      "statement": "build/statement.md",
+      "hidden_tests": "scripts/cplat/benchmark/hidden/spec-900",
+      "reference": "scripts/cplat/benchmark/hidden/spec-900/reference.patch",
+      "test_command": ["devbox", "run", "--", "uv", "run", "pytest", "-q", "-p", "no:cacheprovider", "-o", "python_files=hidden_*.py", "--junitxml={junit}", "{tests}"]
+    },
+    {
+      "name": "due-dates",
+      "kind": "todo-api",
+      "sample": {
+        "repo": "ika100-demo/todo-service",
+        "files_of": "136a96f10f74d692a34401627873c8a0b76bcea9",
+        "tree": "30b12cb935a516fe1c8dc84a6da50a8276856247"
+      },
+      "statement": "due-dates/statement.md",
+      "hidden_tests": "due-dates/hidden",
+      "reference": "due-dates/reference.patch",
+      "test_command": ["devbox", "run", "--", "uv", "run", "pytest", "-q", "-p", "no:cacheprovider", "--junitxml={junit}", "{tests}"]
+    },
+    {
+      "name": "existing-change",
+      "kind": "foreign",
+      "sample": {
+        "repo": "ika100-demo/package-index",
+        "rev": "14d1e994dc4160ffb1cd36191a72dc5005cb9aef"
+      },
+      "adoption": "existing-change/adoption.patch",
+      "statement": "existing-change/statement.md",
+      "hidden_tests": "existing-change/hidden",
+      "reference": "existing-change/reference.patch",
+      "test_command": ["env", "-u", "UV_PROJECT_ENVIRONMENT", "-u", "VIRTUAL_ENV", "-u", "PYTHONPATH", "uv", "run", "--no-default-groups", "--group", "test", "pytest", "-q", "-p", "no:cacheprovider", "--junitxml={junit}", "{tests}"]
+    }
+  ]
+}

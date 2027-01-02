@@ -177,6 +177,8 @@ The platform records its runs. These figures cover 45 days up to 2026-12-29.
 
 ## Plan: improve
 
+The measured comparison of the setups is `cplat platform runs compare` ([steps](../scripts/cplat/benchmark/README.md#compare)). This page does not publish its results.
+
 Each step names its proof. A step that misses its proof is dropped.
 
 | # | Step | Why | Proof that it worked |
@@ -200,4 +202,4 @@ Each step names its proof. A step that misses its proof is dropped.
 
 ## Background
 
-[Spec 291](specs/291-benchmark-runs-compare-plain-light-and/spec.md) turns the comparison into a command, `cplat platform runs compare`. Until it is built, the runs on this page cannot be repeated from the repo alone.
+[Spec 291](specs/291-benchmark-runs-compare-plain-light-and/spec.md) turns the comparison into a command, `cplat platform runs compare`, so the runs on this page can be repeated from the repo alone.

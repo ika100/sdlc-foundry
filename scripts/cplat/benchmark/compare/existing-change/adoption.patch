@@ -1,0 +1,2438 @@
+diff --git a/.claude/settings.json b/.claude/settings.json
+new file mode 100644
+index 0000000..1c17f2c
+--- /dev/null
++++ b/.claude/settings.json
+@@ -0,0 +1,214 @@
++{
++  "$schema": "https://json.schemastore.org/claude-code-settings.json",
++  "worktree": {"baseRef": "head"},
++  "extraKnownMarketplaces": {
++    "sdlc-foundry": {
++      "source": {
++        "source": "github",
++        "repo": "ika100/sdlc-foundry",
++        "ref": "main"
++      }
++    }
++  },
++  "enabledPlugins": {
++    "component@sdlc-foundry": true,
++    "api@sdlc-foundry": true,
++    "instance@sdlc-foundry": true,
++    "issue@sdlc-foundry": true,
++    "platform@sdlc-foundry": true,
++    "svc@sdlc-foundry": true,
++    "shared@sdlc-foundry": true
++  },
++  "permissions": {
++    "defaultMode": "default",
++    "allow": [
++      "Bash(cplat *)",
++      "Bash(git commit *)",
++      "Bash(git pull --ff-only)",
++      "Bash(git pull --ff-only *)",
++      "Bash(git pull -q --ff-only)",
++      "Bash(git pull -q --ff-only *)",
++      "Bash(git branch -D worktree-agent-*)",
++      "Bash(git branch -D -q worktree-agent-*)",
++      "Bash(gh pr create *)",
++      "Bash(gh pr checks *)",
++      "Bash(gh pr diff *)",
++      "Bash(gh pr comment *)",
++      "Bash(gh run rerun *)",
++      "Bash(gh run cancel *)",
++      "Bash(gh run watch *)",
++      "Bash(gh workflow run *)",
++      "Bash(gh issue comment *)",
++      "Bash(gh api repos/*/actions/jobs/*/logs*)",
++      "Bash(gh api repos/*/commits/*/check-runs*)",
++      "Bash(docker build *)",
++      "Bash(docker pull *)",
++      "Bash(docker run --rm *)",
++      "Bash(docker image inspect *)",
++      "Bash(docker rmi *)",
++      "Bash(docker rm *)",
++
++      "Bash(devbox run *)",
++      "Bash(devbox install)",
++      "Bash(devbox shell)",
++      "Bash(devbox info *)",
++      "Bash(devbox version)",
++      "Bash(devbox list)",
++
++      "Bash(git status *)",
++      "Bash(git status)",
++      "Bash(git diff *)",
++      "Bash(git diff)",
++      "Bash(git log *)",
++      "Bash(git log)",
++      "Bash(git show *)",
++      "Bash(git branch)",
++      "Bash(git branch --list *)",
++      "Bash(git branch -d *)",
++      "Bash(git rev-parse *)",
++      "Bash(git symbolic-ref *)",
++      "Bash(git describe *)",
++      "Bash(git ls-files *)",
++      "Bash(git config --get *)",
++      "Bash(git config --get-all *)",
++      "Bash(git remote -v)",
++      "Bash(git remote show *)",
++      "Bash(git worktree list *)",
++      "Bash(git worktree list)",
++      "Bash(git blame *)",
++      "Bash(git for-each-ref *)",
++
++      "Bash(git add *)",
++      "Read(~/.claude/plugins/**)",
++      "Read(~/.cache/sdlc-foundry/logs/**)",
++      "Bash(git merge --no-ff *)",
++      "Bash(git merge --no-ff --no-edit *)",
++      "Bash(git merge --abort)",
++      "Bash(git worktree add *)",
++      "Bash(git worktree remove *)",
++      "Bash(git worktree prune *)",
++      "Bash(git worktree prune)",
++      "Bash(git checkout -b *)",
++      "Bash(git stash)",
++      "Bash(git stash push *)",
++      "Bash(git stash pop)",
++      "Bash(git stash apply *)",
++      "Bash(git stash list)",
++      "Bash(git stash list *)",
++      "Bash(git tag)",
++      "Bash(git tag -l *)",
++      "Bash(git tag -a *)",
++      "Bash(git tag --list *)",
++      "Bash(git tag -d *)",
++
++      "Bash(git fetch *)",
++      "Bash(git fetch)",
++
++      "Bash(git push -u origin feature/*)",
++      "Bash(git push -u origin fix/*)",
++      "Bash(git push -u origin chore/*)",
++      "Bash(git push -u origin docs/*)",
++      "Bash(git push -u origin refactor/*)",
++      "Bash(git push -u origin perf/*)",
++      "Bash(git push -u origin test/*)",
++      "Bash(git push -u origin release/*)",
++      "Bash(git push origin v*)",
++
++      "Bash(git merge --ff-only *)",
++
++      "Bash(git checkout main)",
++      "Bash(git checkout feature/*)",
++      "Bash(git checkout fix/*)",
++      "Bash(git checkout chore/*)",
++      "Bash(git checkout docs/*)",
++      "Bash(git checkout refactor/*)",
++      "Bash(git checkout perf/*)",
++      "Bash(git checkout test/*)",
++      "Bash(git checkout release/*)",
++      "Bash(git switch *)",
++
++      "Bash(gh pr view *)",
++      "Bash(gh pr list *)",
++      "Bash(gh pr status *)",
++      "Bash(gh issue view *)",
++      "Bash(gh issue list *)",
++      "Bash(gh run list *)",
++      "Bash(gh run view *)",
++      "Bash(gh pr merge --merge release/*)",
++
++      "Bash(kubectl rollout status *)",
++
++      "Bash(ls)",
++      "Bash(ls *)",
++      "Bash(pwd)",
++      "Bash(echo *)",
++      "Bash(env)",
++      "Bash(date)",
++      "Bash(date *)",
++      "Bash(tree *)",
++      "Bash(tree)",
++      "Bash(file *)",
++
++      "Bash(grep *)",
++      "Bash(rg *)",
++      "Bash(find *)",
++      "Bash(jq *)",
++      "Bash(yq *)",
++
++      "Bash(cat *)",
++      "Bash(head *)",
++      "Bash(tail *)",
++      "Bash(wc *)",
++      "Bash(diff *)",
++      "Bash(sort *)",
++      "Bash(uniq *)",
++      "Bash(cut *)",
++      "Bash(awk *)",
++      "Bash(sed -n *)",
++
++      "Bash(kubectl get *)",
++      "Bash(kubectl describe *)",
++      "Bash(kubectl logs *)",
++      "Bash(kubectl explain *)",
++      "Bash(kubectl version)",
++      "Bash(kubectl version *)",
++      "Bash(kubectl config current-context)",
++      "Bash(kubectl config get-contexts)",
++      "Bash(kubectl config view)",
++      "Bash(kubectl apply --dry-run=* *)",
++      "Bash(kubectl diff *)",
++
++      "Bash(uv --version)",
++      "Bash(uv lock --check)",
++      "Bash(uv tree *)",
++      "Bash(python --version)",
++      "Bash(python -V)"
++    ],
++    "ask": [
++      "Bash(git push --force *)",
++      "Bash(git push -f *)",
++      "Bash(git push origin main)",
++      "Bash(git pull *)",
++      "Bash(git pull)",
++      "Bash(git reset *)",
++      "Bash(git clean *)",
++      "Bash(git rebase *)",
++      "Bash(git branch -D *)",
++      "Bash(git checkout --)",
++      "Bash(git checkout -- *)",
++      "Bash(git commit --amend *)",
++      "Bash(kubectl delete *)",
++      "Bash(kubectl rollout restart *)",
++      "Bash(kubectl rollout undo *)",
++      "Bash(gh pr merge --squash *)",
++      "Bash(gh pr merge --rebase *)",
++      "Bash(gh release *)",
++      "Bash(gh issue close *)",
++      "Bash(docker push *)",
++      "Bash(pip install *)",
++      "Bash(uv add *)",
++      "Bash(uv remove *)",
++      "Bash(uv pip install *)"
++    ]
++  }
++}
+diff --git a/.copier-answers.yml b/.copier-answers.yml
+new file mode 100644
+index 0000000..13a54e7
+--- /dev/null
++++ b/.copier-answers.yml
+@@ -0,0 +1,15 @@
++# Changes here will be overwritten by Copier; AVOID EDITING MANUALLY
++_src_path: gh:ika100/sdlc-foundry/templates/service-python
++description: '**pypiserver** is a minimal [PyPI](https://pypi.org/) compatible server
++    for **pip** or **easy_install**'
++docker_registry: ghcr.io/ika100-demo
++github_org: ika100-demo
++module_name: pypiserver
++needs_database: none
++needs_migrations: false
++needs_observability: true
++owner_team: '@ika100-demo'
++platform_marketplace_ref: main
++port: 8080
++project_name: package-index
++python_version: '3.12'
+diff --git a/.github/workflows/specs.yml b/.github/workflows/specs.yml
+new file mode 100644
+index 0000000..6ccb3de
+--- /dev/null
++++ b/.github/workflows/specs.yml
+@@ -0,0 +1,22 @@
++name: specs
++
++# ADR-026: every spec is valid and every criterion of a built spec is named by a test.
++# Warn-only for now (annotations on the PR); it becomes a required check in the next major.
++on:
++  pull_request:
++    branches: [main]
++  push:
++    branches: [main]
++  workflow_dispatch:
++
++permissions:
++  contents: read
++
++jobs:
++  spec-check:
++    name: spec-check (warn-only)
++    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
++      - run: bash scripts/spec-check.sh
+diff --git a/.github/workflows/tokens.yml b/.github/workflows/tokens.yml
+new file mode 100644
+index 0000000..9a819d1
+--- /dev/null
++++ b/.github/workflows/tokens.yml
+@@ -0,0 +1,39 @@
++name: tokens
++
++# Spec 235: warn before a platform token this repo holds expires (a GitHub issue, closed again once the token is renewed).
++on:
++  schedule:
++    - cron: "0 5 * * *"
++  workflow_dispatch: {}
++
++permissions:
++  contents: read
++  issues: write
++
++concurrency:
++  group: token-check
++  cancel-in-progress: false
++
++jobs:
++  check:
++    name: token check
++    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
++    env:
++      DELIVERED_GITOPS_TOKEN: ${{ secrets.GITOPS_TOKEN != '' }}
++      DELIVERED_PACKAGES_READ_TOKEN: ${{ secrets.PACKAGES_READ_TOKEN != '' }}
++      DELIVERED_SERVICE_REPOS_READ_TOKEN: ${{ secrets.SERVICE_REPOS_READ_TOKEN != '' }}
++      DELIVERED_ALERTS_TOKEN: ${{ secrets.ALERTS_TOKEN != '' }}
++      DELIVERED_SYSTEMS_TOKEN: ${{ secrets.SYSTEMS_TOKEN != '' }}
++      DELIVERED_CI_RUNNER: ${{ vars.CI_RUNNER != '' }}
++      DELIVERED_PLATFORM_APP_ID: ${{ vars.PLATFORM_APP_ID != '' }}
++      DELIVERED_PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY != '' }}
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
++      - name: Check the platform tokens
++        env:
++          GH_TOKEN: ${{ github.token }}
++          GITOPS_TOKEN: ${{ secrets.GITOPS_TOKEN }}
++          PLATFORM_APP_ID: ${{ vars.PLATFORM_APP_ID }}
++          PLATFORM_APP_PRIVATE_KEY: ${{ secrets.PLATFORM_APP_PRIVATE_KEY }}
++        run: bash scripts/token-check.sh GITOPS_TOKEN
+diff --git a/.gitignore b/.gitignore
+index 568f4ba..fbf0e17 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -56,3 +56,24 @@ rc/
+ 
+ # Various local temporary artifacts
+ .tmp/
++
++# added by cplat adopt (platform template)
++*.py[cod]
++*$py.class
++*.egg-info/
++.eggs/
++build/
++dist/
++.env
++.env.local
++.coverage
++.coverage.*
++htmlcov/
++.pytest_cache/
++.ruff_cache/
++*.log
++.devbox/
++node_modules/
++.claude/scheduled_tasks.lock
++.claude/worktrees/
++.claude/settings.local.json
+diff --git a/.platform-version b/.platform-version
+new file mode 100644
+index 0000000..b75eb95
+--- /dev/null
++++ b/.platform-version
+@@ -0,0 +1,4 @@
++# Written by /component:new and /platform:update; read by /platform:doctor.
++platform: 6.2.0
++shape: service-python
++ref: main
+diff --git a/.pre-commit-config.yaml b/.pre-commit-config.yaml
+new file mode 100644
+index 0000000..1f510fd
+--- /dev/null
++++ b/.pre-commit-config.yaml
+@@ -0,0 +1,22 @@
++repos:
++  - repo: https://github.com/astral-sh/ruff-pre-commit
++    rev: v0.7.0
++    hooks:
++      - id: ruff
++        args: [--fix]
++      - id: ruff-format
++  - repo: https://github.com/pre-commit/pre-commit-hooks
++    rev: v5.0.0
++    hooks:
++      - id: trailing-whitespace
++      - id: end-of-file-fixer
++      - id: check-yaml
++      - id: check-toml
++      - id: check-merge-conflict
++      - id: check-added-large-files
++  - repo: https://github.com/Yelp/detect-secrets
++    rev: v1.5.0
++    hooks:
++      - id: detect-secrets
++        args: [--baseline, .secrets.baseline.json]
++        exclude: '\.copier-answers\.yml$'   # template answers only; the platform commit there looks random (#389)
+diff --git a/CLAUDE.md b/CLAUDE.md
+new file mode 100644
+index 0000000..924bf02
+--- /dev/null
++++ b/CLAUDE.md
+@@ -0,0 +1,120 @@
++# CLAUDE.md
++
++This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
++
++## Project
++
++**package-index** — **pypiserver** is a minimal [PyPI](https://pypi.org/) compatible server for **pip** or **easy_install**
++
++Owned by @ika100-demo. Python module: `pypiserver`. Container image: `ghcr.io/ika100-demo/package-index`.
++
++## Development Environment
++
++This project uses [devbox](https://www.jetify.com/devbox) to manage the dev environment (`devbox shell`).
++
++Canonical `devbox run` scripts (configured in `devbox.json`):
++
++| Script | Purpose |
++|---|---|
++| `test` | Full pytest run with coverage (`--cov=pypiserver --cov-report=term-missing`) |
++| `test-fast` | Quick pytest run without coverage |
++| `lint` | `ruff check` + `ruff format --check` |
++| `lint-fix` | `ruff check --fix` + `ruff format` |
++| `typecheck` | `mypy .` |
++| `quality` | `lint` then `typecheck` — the gate CI runs |
++| `audit` | `pip-audit` on `uv.lock`; ids accepted in `.trivyignore.yaml` (reason, expiry at most 30 days ahead) pass and are printed |
++| `secrets-scan` | `detect-secrets-hook` against `.secrets.baseline.json` |
++| `bandit` | `bandit -q` on `src/` and each workspace member's `src/`; fails when there is none |
++| `security` | `audit` + `secrets-scan` + `bandit` |
++| `secrets-baseline` | refresh `.secrets.baseline.json` with fixed flags, stage it (`git add`) and print the new or moved entries to audit (never run `detect-secrets scan` by hand) |
++| `ci` | `quality` + `test` + `security`: the gates CI runs, then `ci-extra` when your repo defines it; run it before every push |
++| `openapi-export` | write the app's OpenAPI document to `docs/openapi.json`; the build's docs step runs it, never edit that file by hand |
++| `image-build` | Build local container image `package-index:scan` |
++| `image-scan` | `trivy image --severity CRITICAL,HIGH` against `package-index:scan`; CI reads the accepted findings in `.trivyignore.yaml` (reason, expiry at most 30 days ahead) |
++
++**Rule for every agent (human, CI, and AI): never call `ruff`, `mypy`, `pytest`, `pip-audit`, `detect-secrets`, `trivy`, `bandit`, `pip`, or `uv add` directly. Always go through `devbox run <script>`.**
++
++## Claude Code agents
++
++**Install the plugins once.** `.claude/settings.json` only enables them: a plugin installed at project scope for another directory does not count here, and without them `cplat` is not on the PATH and the slash commands are missing. Install them once at user scope (it leaves `.claude/settings.json` as it is; first `claude plugin marketplace add ika100/sdlc-foundry` when `claude plugin marketplace list` lacks it), then start a new Claude Code session; `cplat component ready` confirms them:
++
++```bash
++for p in component api instance issue platform svc shared; do claude plugin install "$p@sdlc-foundry"; done
++```
++
++Agents and slash commands come from the [`ika100/sdlc-foundry`](https://github.com/ika100/sdlc-foundry) marketplace, enabled in `.claude/settings.json`; each command's description says what it does. Read the platform's `docs/AGENTS.md` for the full orchestration model.
++
++### Spec first
++
++A feature starts with a spec, not code ([ADR-026](https://github.com/ika100/sdlc-foundry/blob/main/docs/adr/026-feature-specs.md)): `/component:spec <description>` writes `docs/specs/<NNN>-<slug>/spec.md` with acceptance criteria `AC-<NNN>.<n>` and asks you its open questions; approve it (`/component:spec approve <NNN>`), plan it (`/component:plan <NNN>`), then build it (`/component:build <NNN>`): acceptance tests are written from the criteria first and fail, the code makes them pass, a reviewer checks the result against the spec, and the PR lists every criterion. Tests that name a criterion are the spec in code: never weaken them; change the spec instead (`/component:spec --amend <NNN> <change>`). `/component:spec --all` shows where each spec stands; `devbox run spec-check` validates every spec and traces built ones to their tests (also the warn-only `specs` CI workflow). Small changes and bug fixes (`/component:fix`) need no spec, but stop when they would change a criterion.
++
++## Feature Branch Workflow
++
++Branch prefixes: `feature/`, `fix/`, `chore/`, `docs/`, `refactor/`, `release/`. Slugs: lowercase, hyphens, ≤40 chars.
++
++Main is protected. All changes via PR. Required CI checks: `quality`, `test`, `security`, `pr-title`, `docker`.
++
++PR title format: `<type>(<optional-scope>): <description ≤72 chars>`. Valid types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `chore`, `ci`, `build`, `revert`.
++
++## Where your additions go
++
++Updates (`/platform:update`) overwrite the skeleton files below. Put your own work next to them, where an update keeps it:
++
++| Updates overwrite | Your additions go in |
++|---|---|
++| the template's recipes in `devbox.json` (including `ci`) | gates: the `ci-extra` recipe (`devbox run ci` and the `ci-extra` CI check run it); other tools: recipes of your own in `devbox.json` (kept) |
++| `.github/workflows/ci.yml` | a workflow file of your own in `.github/workflows/` |
++| `.claude/settings.json` | your own permission entries (allow, ask, deny) in it; they are kept |
++| `CLAUDE.md` | `docs/project-notes.md` (guidance, deliberate deviations from the skeleton) |
++| other skeleton files (Dockerfile, lint config ...) | nowhere: propose the change to the platform (`/issue:report`) |
++
++CI runs every job on `ubuntu-latest` unless the repository variable `CI_RUNNER` names a runner label. Set it when jobs stay queued without starting (a GitHub Enterprise host whose organization provides its own runners) or for self-hosted runners: `gh variable set CI_RUNNER --body <label>`; `cplat platform doctor` reminds you on such a host ([self-hosted runners](https://github.com/ika100/sdlc-foundry/blob/main/docs/self-hosted-runners.md)).
++
++## Conventions
++
++- **Config:** read exclusively from environment variables
++- **HTTP services:** expose `/health` and `/ready` endpoints
++- **Logging:** structured JSON via structlog
++- **Tests:** pytest, in `tests/`, fixtures in `conftest.py`
++- **User docs:** the build's docs step rewrites only the text between `<!-- docs:* -->` markers in `README.md` and the file `docs/api.md`; put your own text outside the markers. `docs: none` in `.platform-settings.yml` turns the step off.
++- **Docs:** feature specs in `docs/specs/` (index in `docs/backlog.md`), ADRs in `docs/adr/`
++
++## Smoke tests
++
++`devbox run smoke` runs the smoke tests against a deployed instance (`SMOKE_BASE_URL`); the platform runs it after every deploy to dev and staging and on `/instance:verify <env>`. It also sets `SMOKE_ENV` (`dev`, `staging`, `prod`) and, outside dev, `SMOKE_READ_ONLY=1`: then tests marked `@pytest.mark.writes` are skipped, so staging and prod never get smoke data.
++
++- A smoke test is `@pytest.mark.smoke` and the `smoke_base_url` fixture (`tests/test_smoke_health.py`).
++- A smoke test reaches the service only through the base URL, creates its own uniquely named data (`smoke-<uuid>`) and never changes or deletes data it did not create.
++- Mark every smoke test that creates, changes or deletes data as writing: `@pytest.mark.smoke` plus `@pytest.mark.writes`. It runs only in dev.
++- Keep at least one read-only smoke check (reads, health, lists, a page that loads) for every behaviour you want checked in staging and prod. Outside dev, a run in which no smoke test passed is reported as **not run** (no read-only smoke test), never as passed.
++
++## Contract check
++
++When this service provides the shared input rules of a feature, `contract/<plan_id>.json` holds the copy of them (written by `/component:spec --from-plan <plan> <repo-id>`; never edit it by hand, rerun the command after a contract change). `devbox run test` and `test-fast` send the boundary values of every rule with `role: provider` to the app in-process (`tests/test_contract.py`, engine `scripts/contract_pytest.py`) and fail naming the rule, field, expected and actual result until the code follows the contract. The default FastAPI 422 passes when the plan states the native errors block (`body: {list: detail, field: loc, rule: type, message: msg}`) with a `code:` per rule. Without a copy there are no cases.
++
++The defaults call `TestClient(app)` with an empty base body. Override the fixtures `contract_send` (`(endpoint, body) -> (status, json or text)`, needed for paths with `{param}` or auth) and `contract_base` (`endpoint -> a valid body`) in `tests/conftest.py`.
++
++## Docker image pipeline
++
++Whenever a `Dockerfile` exists, the CI workflow includes a `docker (build + push)` job that:
++
++| Trigger | Tags pushed |
++|---|---|
++| PR (same repository) | Both architectures pushed by digest, no tag; `image-record` is uploaded. Fork and Dependabot PRs build only |
++| Merge to `main` | `latest`, `sha-<40>`, `sha-<short>` |
++| Version tag `v1.2.3` | `1.2.3`, `1.2`, `1`, `latest`, `sha-<40>`, `sha-<short>` |
++
++Registry: `ghcr.io/ika100-demo/package-index`. Authentication via `GITHUB_TOKEN`.
++
++Main re-tags the PR's image when the trees match, and otherwise builds.
++
++## Deployment
++
++This repo ships **only a container image**. Kubernetes manifests, environment wiring (e.g. `API_URL`), replicas, resources and exposure belong to the system's `system` repo (platform ADR-017): register the component with `/component:add package-index` in the system's repo (needs the GitHub topic `deployable-service`, set by `/component:new`), then `/instance:promote package-index --to <env>`. Change how the service runs by editing its entry under `components:` in that repo's `system.yaml`; change the port, probe paths or user in the Dockerfile/app and update the entry to match.
++
++## Project notes
++
++Project-specific guidance for Claude Code, and every deliberate deviation from the skeleton, goes in `docs/project-notes.md` (create it when needed). Plans and agents write that file, never `.claude/project-notes.md`: Claude Code protects files under `.claude/`, so an unattended run cannot write them. Both files are loaded below; updates change neither.
++
++@.claude/project-notes.md
++@docs/project-notes.md
+diff --git a/devbox.json b/devbox.json
+new file mode 100644
+index 0000000..5410d4a
+--- /dev/null
++++ b/devbox.json
+@@ -0,0 +1,38 @@
++{
++  "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/0.16.0/.schema/devbox.schema.json",
++  "packages": [
++    "python@3.12",
++    "uv@latest",
++    "ruff@0.16.10",
++    "mypy@2.1.0",
++    "detect-secrets@1.5.0",
++    "trivy@0.74.0",
++    "git@latest",
++    "gh@latest"
++  ],
++  "shell": {
++    "init_hook": ["uv sync --all-extras $(grep -qsF '[tool.uv.workspace]' pyproject.toml && echo --all-packages) 2>/dev/null || true"],
++    "scripts": {
++      "test":           "SMOKE_BASE_URL= bash scripts/gate.sh tests test pytest -- uv run python -m pytest -p scripts.smoke_pytest -p scripts.contract_pytest --cov=pypiserver --cov-report=term-missing \"$@\"",
++      "test-fast":      "SMOKE_BASE_URL= bash scripts/gate.sh tests test-fast pytest -- uv run python -m pytest -p scripts.smoke_pytest -p scripts.contract_pytest -q --tb=line \"$@\"",
++      "smoke":          "bash scripts/smoke.sh",
++      "spec-check":     "bash scripts/spec-check.sh",
++      "lint":           "uv run ruff check --no-cache . && uv run ruff format --no-cache --check .",
++      "lint-fix":       "uv run ruff check --fix . && uv run ruff format .",
++      "format":         "uv run ruff format .",
++      "typecheck":      "uv run mypy .",
++      "openapi-export": "mkdir -p docs && uv run python -c \"import json; from pypiserver.main import app; open('docs/openapi.json', 'w').write(json.dumps(app.openapi(), indent=2, sort_keys=True) + '\\n')\"",
++      "quality":        "devbox run lint && devbox run typecheck",
++      "audit":          "bash scripts/deps.sh audit",
++      "secrets-scan":   "bash scripts/gate.sh files secrets-scan ':!*.lock' && git ls-files -z ':!*.lock' | xargs -0 detect-secrets-hook --baseline .secrets.baseline.json --exclude-files 'copier-answers|contract/.*[.]json|\\.lock$' --exclude-secrets '^(.{1,4}|postgres|password|passwd|pass|pwd|secret|example|changeme|dummy|placeholder|test|unused|x+)$' --disable-filter detect_secrets.filters.gibberish.should_exclude_secret",
++      "secrets-baseline": "grep -qs is_line_allowlisted .secrets.baseline.json || detect-secrets scan --exclude-files 'copier-answers|contract/.*[.]json|\\.lock$' --exclude-secrets '^(.{1,4}|postgres|password|passwd|pass|pwd|secret|example|changeme|dummy|placeholder|test|unused|x+)$' --disable-filter detect_secrets.filters.gibberish.should_exclude_secret > .secrets.baseline.json; detect-secrets scan --baseline .secrets.baseline.json --exclude-files 'copier-answers|contract/.*[.]json|\\.lock$' --exclude-secrets '^(.{1,4}|postgres|password|passwd|pass|pwd|secret|example|changeme|dummy|placeholder|test|unused|x+)$' --disable-filter detect_secrets.filters.gibberish.should_exclude_secret && git add .secrets.baseline.json && echo 'secrets-baseline: staged .secrets.baseline.json, new or moved entries against HEAD:' && git diff --cached -U4 HEAD -- .secrets.baseline.json | awk -F'\"' '/^[+ ] *\"type\":/{t=$4} /^[+ ] *\"filename\": .*,$/{f=$4} /^[+] *\"line_number\":/{n++;sub(/.*: */,\"\");print \"  \" f \":\" $0 \" (\" t \")\"} END{if(!n)print \"  none\"}'",
++      "bandit":         "bash scripts/deps.sh bandit",
++      "security":       "devbox run audit && devbox run secrets-scan && devbox run bandit",
++      "deps-findings": "bash scripts/deps.sh findings \"$@\"",
++      "deps-bump":    "bash scripts/deps.sh bump \"$@\"",
++      "ci":             "devbox run quality && devbox run test && devbox run security && if grep -qs '\"ci-extra\"[[:space:]]*:' devbox.json; then devbox run ci-extra; fi",
++      "image-build":    "docker build -t package-index:scan .",
++      "image-scan":     "trivy image --severity CRITICAL,HIGH --format table package-index:scan"
++    }
++  }
++}
+diff --git a/docs/adr/000-bootstrap.md b/docs/adr/000-bootstrap.md
+new file mode 100644
+index 0000000..064cb76
+--- /dev/null
++++ b/docs/adr/000-bootstrap.md
+@@ -0,0 +1,32 @@
++# ADR-000: Bootstrap
++
++## Status
++
++Accepted on bootstrap.
++
++## Context
++
++`package-index` was created from the `service-python` Copier template at `ika100/sdlc-foundry`. The template encodes a set of conventions every service in the fleet shares:
++
++- Python 3.12 via devbox
++- FastAPI for HTTP
++- pytest with ≥80% coverage gate
++- ruff + mypy for quality
++- pip-audit + detect-secrets + bandit + trivy for security
++- Multi-stage Docker build → `ghcr.io/ika100-demo/package-index`
++- No Kubernetes manifests here: the system's system repo owns them (platform ADR-017); this repo ships a container image
++- GitHub topic `deployable-service` for ArgoCD auto-discovery
++- Claude Code agents from the `sdlc-foundry` marketplace (`svc` + `shared`)
++- structlog + Prometheus + OTel for observability
++
++## Decision
++
++We adopt the platform conventions verbatim. Any deviation must be justified in a new ADR.
++
++The platform marketplace is pinned to `main` in `.claude/settings.json` — bump that ref to pull updated agents/commands. Skeleton updates (CI workflow, devbox recipes) come via `copier update`.
++
++## Consequences
++
++**Positive:** zero per-service plumbing decisions; consistent quality bar; agents work identically across the fleet; new contributors learn one shape and apply it everywhere.
++
++**Negative:** drift requires deliberate work — if `package-index` needs a tool that's not in the template, the right answer is to upstream it to the template, not work around it locally.
+diff --git a/docs/backlog.md b/docs/backlog.md
+new file mode 100644
+index 0000000..6f9e68d
+--- /dev/null
++++ b/docs/backlog.md
+@@ -0,0 +1,12 @@
++# Backlog
++
++One line per feature spec. The specs live in `docs/specs/<NNN>-<slug>/` (`spec.md` with acceptance criteria `AC-<NNN>.<n>`, then `design.md`, `plan.md` and `verification.md`). Start one with `/component:spec <description>`; `/component:spec --all` shows where each stands.
++
++The table below is generated by `cplat spec index` (run by `/component:build` and `/component:specs index`); edit the specs, not the table. Text outside the markers is yours.
++
++<!-- spec-index:start -->
++<!-- generated by `cplat spec index`; edit docs/specs/<id>/spec.md, not this table -->
++| Spec | Priority | Status | Criteria | Tracks |
++|---|---|---|---|---|
++| (no specs yet: `/component:spec <description>`) | | | | |
++<!-- spec-index:end -->
+diff --git a/docs/env-vars.md b/docs/env-vars.md
+new file mode 100644
+index 0000000..7f2f057
+--- /dev/null
++++ b/docs/env-vars.md
+@@ -0,0 +1,20 @@
++# Environment variables
++
++Configuration is read exclusively from environment variables. Defaults below are the application defaults. The deployed values are set per environment in the system's system repo (`system.yaml`: a component's `env`, and `replicas`, `resources` under `instances.<env>`).
++
++## Core
++
++| Variable | Default | Description |
++|---|---|---|
++| `PORT` | `8080` | HTTP port the service listens on. |
++| `LOG_LEVEL` | `INFO` | Logging level. One of `DEBUG`, `INFO`, `WARNING`, `ERROR`. |
++
++## Observability
++
++| Variable | Default | Description |
++|---|---|---|
++| `OTEL_EXPORTER_OTLP_ENDPOINT` | _(unset — tracing disabled)_ | Standard OpenTelemetry endpoint, e.g. `http://otel-collector:4318`; injected by the platform's observability setting of the environment. When set, `configure_tracing()` runs at startup. |
++| `OTEL_EXPORTER_OTLP_PROTOCOL` | `http/protobuf` | `http/protobuf` or `grpc`. |
++| `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES` | _(project name)_ | Resource attributes; set by the observability setting of the environment. |
++| `OTLP_ENDPOINT` | _(unset)_ | Legacy gRPC endpoint (kept for compatibility); prefer the standard variables. |
++| `METRICS_PORT` | `8080` | Port serving `/metrics` (same as the main HTTP port unless overridden). |
+diff --git a/docs/plan/.gitkeep b/docs/plan/.gitkeep
+new file mode 100644
+index 0000000..e69de29
+diff --git a/docs/specs/README.md b/docs/specs/README.md
+new file mode 100644
+index 0000000..8d6799a
+--- /dev/null
++++ b/docs/specs/README.md
+@@ -0,0 +1,21 @@
++# Feature specs
++
++Every feature of this repo is described, planned, built and verified from one folder here: `docs/specs/<NNN>-<slug>/` ([ADR-026](https://github.com/ika100/sdlc-foundry/blob/main/docs/adr/026-feature-specs.md)).
++
++| File | Holds | Written by |
++|---|---|---|
++| `spec.md` | **What**: problem, stories, acceptance criteria `AC-<NNN>.<n>` (Given / when / then), non-goals, open questions, changelog | `/component:spec` (a system spec in a system repo: `/system:spec`) |
++| `design.md` | **How**, when needed: decisions and the contract (API, events, errors) | `/component:plan` |
++| `plan.md` | **Tasks**: files, dependencies, and the criteria each task covers | `/component:plan` (system plans: `docs/plan/<id>.md`, `/system:plan`) |
++| `verification.md` | **Evidence**: each criterion met or not, with its test and code | `/component:build`, `/component:verify` |
++
++## Lifecycle
++
++`draft` → `approved` → `building` → `done` (and `superseded`). A spec is approved only when its open questions are answered, planned only when approved, and built only as planned. Status changes through the commands, never by hand. Amending a spec (`/component:spec --amend <NNN> <change>`) sends it back to `draft`.
++
++## Rules that keep the spec true
++
++- Criterion ids are never reused or renumbered; a withdrawn criterion stays, struck through, with the reason.
++- Tests that name a criterion (`AC-<NNN>.<n>` in the test name or a comment) are written from the approved spec **before** the code and are never weakened to make a build pass; change the spec instead.
++- `devbox run spec-check` (and the `specs` CI workflow) validates every spec and plan and, for specs being built or done, that each criterion is named by a test.
++- `/component:spec --all` lists the specs with their status and the next command; `docs/backlog.md` holds the generated one-line index.
+diff --git a/scripts/accepted-cves.sh b/scripts/accepted-cves.sh
+new file mode 100755
+index 0000000..b124f7c
+--- /dev/null
++++ b/scripts/accepted-cves.sh
+@@ -0,0 +1,65 @@
++#!/usr/bin/env bash
++# Checks .trivyignore.yaml, the vulnerabilities this repo accepts after a review (platform spec 232). Both image scans of
++# ci.yml read it: main's build and the release tag's release-image job. Each entry needs a CVE or GHSA id, a statement
++# (the reason) and an unquoted expired_at date after today and at most 30 days ahead. An entry that breaks a rule fails
++# the build, so an accepted finding is reviewed again instead of staying hidden. Same rules as
++# `cplat component release accepted`. Platform-owned: /platform:update replaces this file; the list itself is yours.
++#   scripts/accepted-cves.sh [file]       (ACCEPTED_CVES_TODAY=YYYY-MM-DD sets today, for tests)
++set -euo pipefail
++file="${1:-.trivyignore.yaml}"
++if [ ! -f "$file" ]; then
++  printf 'vulnerabilities: []\n' > "$file"
++  echo "accepted-cves: no $file: wrote an empty one (no accepted vulnerabilities)"
++  exit 0
++fi
++today="${ACCEPTED_CVES_TODAY:-$(date -u +%F)}"
++limit="$(date -u -d "$today +30 days" +%F 2>/dev/null || date -u -j -v+30d -f %F "$today" +%F)"
++awk -v today="$today" -v limit="$limit" -v file="$file" '
++function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t\r]+$/, "", s); return s }
++function unquote(s,   c) { c = substr(s, 1, 1); if (length(s) > 1 && (c == "\"" || c == q) && substr(s, length(s)) == c) s = substr(s, 2, length(s) - 2); return s }
++function bad(msg) { print "INVALID: " msg; failed = 1 }
++function finish(   name) {
++  if (!open) return
++  open = 0
++  name = (id != "" ? id : "entry " n)
++  ok = 1
++  if (id !~ /^CVE-[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]+$/ && id !~ /^GHSA-[0-9a-z][0-9a-z][0-9a-z][0-9a-z]-[0-9a-z][0-9a-z][0-9a-z][0-9a-z]-[0-9a-z][0-9a-z][0-9a-z][0-9a-z]$/) { bad(name ": id must be a CVE-YYYY-N or GHSA-xxxx-xxxx-xxxx id"); ok = 0 }
++  if (statement == "" || statement == ">" || statement == "|") { bad(name ": no statement on its line: say why the finding is accepted"); ok = 0 }
++  if (until !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) { bad(name ": expired_at must be an unquoted date YYYY-MM-DD at most 30 days ahead"); ok = 0 }
++  else if (until <= today) { bad(name ": expired on " until ": fix the finding, or review it again and set a new expired_at at most 30 days ahead"); ok = 0 }
++  else if (until > limit) { bad(name ": expired_at " until " is more than 30 days ahead (latest " limit ")"); ok = 0 }
++  if (ok) { print "accepted: " id " (until " until ": " statement ")"; accepted++ }
++}
++BEGIN { q = sprintf("%c", 39); indent = -1 }
++/^[ \t]*(#|$)/ { next }
++/^[^ \t-]/ {
++  finish()
++  key = $0; sub(/:.*/, "", key)
++  if (key != "vulnerabilities") bad(file ": `" key ":` is not supported; only `vulnerabilities:` entries are accepted")
++  next
++}
++/^[ \t]*- / && (indent < 0 || match($0, /^[ \t]*/) && RLENGTH == indent) {
++  match($0, /^[ \t]*/); indent = RLENGTH
++  finish()
++  open = 1; n++; id = ""; statement = ""; until = ""
++  line = $0; sub(/^[ \t]*- /, "", line)
++  if (line !~ /^id:/) bad(file ": entry " n " must start with `- id:`")
++}
++open {
++  line = $0
++  match(line, /^[ \t]*/)
++  if (RLENGTH < indent) { bad(file ": line " NR " is not inside an entry: indent it like the `- id:` lines"); next }
++  if (RLENGTH != indent && RLENGTH != indent + 2) next   # a nested value (a paths: list): not ours to check
++  sub(/^[ \t]*(- )?/, "", line)
++  k = line; sub(/:.*/, "", k)
++  v = line; if (index(v, ":")) v = substr(v, index(v, ":") + 1); else v = ""
++  v = trim(v)
++  if (k == "id") id = unquote(v)
++  else if (k == "statement") statement = unquote(v)
++  else if (k == "expired_at") until = v
++}
++END {
++  finish()
++  if (!failed && !accepted) print "accepted-cves: " file " lists no accepted vulnerabilities"
++  exit failed
++}' "$file"
+diff --git a/scripts/app-token.sh b/scripts/app-token.sh
+new file mode 100644
+index 0000000..05d913e
+--- /dev/null
++++ b/scripts/app-token.sh
+@@ -0,0 +1,26 @@
++#!/usr/bin/env bash
++# app-token (spec 242): mint a short-lived GitHub App token for a CI step, with the platform's `cplat platform app token`, at the version
++# this repo was generated from (`ref:` in .platform-version). Usage: app-token.sh <purpose> [--netrc]. Writes `token=` to $GITHUB_OUTPUT.
++# APP_TOKEN_PLATFORM=<dir> uses a local platform checkout (platform development, tests).
++set -euo pipefail
++purpose=${1:?usage: app-token.sh <purpose> [--netrc]}
++shift
++ref=$( { sed -n 's/^ref: *//p' .platform-version 2>/dev/null || true; } | head -1)  # no stamp (adopted repo): main
++ref=${ref:-main}
++dir="${XDG_CACHE_HOME:-$HOME/.cache}/sdlc-foundry-spec-check/$ref"
++fetch() {
++  rm -rf "$dir" && mkdir -p "$dir"
++  git -C "$dir" init -q && git -C "$dir" remote add origin https://github.com/ika100/sdlc-foundry.git
++  git -C "$dir" fetch -q --depth 1 origin "$1" && git -C "$dir" checkout -q FETCH_HEAD
++}
++# a release tag never changes, so its checkout is reused; a branch (main) is fetched every time
++if [ -n "${APP_TOKEN_PLATFORM:-}" ]; then
++  dir=$APP_TOKEN_PLATFORM
++else
++  case "$ref" in v[0-9]*) [ -f "$dir/scripts/cplat/cplat.py" ] || fetch "$ref" ;; *) fetch "$ref" ;; esac
++fi
++if [ ! -f "$dir/scripts/cplat/ghapp.py" ]; then
++  echo "::error::GitHub App cannot mint a token for ${GITHUB_REPOSITORY:-this repo}: platform $ref has no GitHub App support; run /platform:update"
++  exit 1
++fi
++exec uv run --quiet "$dir/scripts/cplat/cplat.py" platform app token --purpose "$purpose" --repo-dir . --github-output token "$@"
+diff --git a/scripts/contract_pytest.py b/scripts/contract_pytest.py
+new file mode 100644
+index 0000000..3c5427d
+--- /dev/null
++++ b/scripts/contract_pytest.py
+@@ -0,0 +1,274 @@
++"""Provider contract check (spec 110; platform-owned: /platform:update refreshes it).
++
++Loaded with `-p scripts.contract_pytest`. Every rule of `contract/<plan_id>.json` with
++`role: provider` becomes cases: the boundary values of the rule are sent to the app in-process
++and the answer is compared with the contract. The copy is written by
++`/component:spec --from-plan`; never edit it by hand. The rule key of an error (`errors.body.rule`)
++is optional (spec 231): when stated, it must hold the rule's `code`, else its id; when absent, only
++status, field and a message are compared. Override the default fixtures
++`contract_send` and `contract_base` in `tests/conftest.py`.
++"""
++
++from __future__ import annotations
++
++import copy
++import importlib
++import json
++from collections.abc import Callable
++from dataclasses import dataclass
++from pathlib import Path
++from typing import Any
++
++import pytest
++
++Send = Callable[[str, dict[str, Any]], tuple[int, Any]]
++Base = Callable[[str], dict[str, Any]]
++
++_UNSET: Any = object()
++_BODY_LIMIT = 200
++
++
++@dataclass
++class Case:
++    """One request of a provider rule.
++
++    `accept` expects a 2xx answer, otherwise the rule's rejection.
++    """
++
++    plan_id: str
++    rule: dict[str, Any]
++    errors: dict[str, Any]
++    name: str
++    accept: bool
++    value: Any = _UNSET
++    removed: bool = False
++    derived: Any = _UNSET  # `required: present`: used when the base body has no value of its own
++
++    def __str__(self) -> str:
++        return f"{self.plan_id}:{self.rule['id']}:{self.name}"
++
++
++def _is_number(value: Any) -> bool:
++    return isinstance(value, int | float) and not isinstance(value, bool)
++
++
++def _decimals(number: Any) -> int:
++    text = repr(number)
++    return len(text.split(".")[1]) if isinstance(number, float) and "." in text else 0
++
++
++def _stepped(value: Any, step: Any, sign: int) -> Any:
++    result = value + sign * step
++    if isinstance(result, float):
++        return round(result, max(_decimals(step), _decimals(value)))
++    return result
++
++
++def _derived_value(rule: dict[str, Any], rules: list[dict[str, Any]]) -> Any:
++    """A valid value for a required field, from the other rules on the same field."""
++    same = [r for r in rules if r["endpoint"] == rule["endpoint"] and r["field"] == rule["field"]]
++    for other in same:
++        if other["kind"] == "allowed":
++            return other["value"][0]
++    for other in same:
++        if other["kind"] == "min_length":
++            return "x" * max(other["value"], 1)
++    for other in same:
++        if other["kind"] == "min_value":
++            return other["value"]
++    return "x"
++
++
++def _not_allowed(values: list[Any]) -> Any:
++    if all(_is_number(v) for v in values):
++        return max(values) + 1
++    out = f"{values[0]}-not-allowed"
++    while out in values:
++        out += "-not-allowed"
++    return out
++
++
++def _cases_of(
++    plan_id: str,
++    rule: dict[str, Any],
++    errors: dict[str, Any],
++    rules: list[dict[str, Any]],
++) -> list[Case]:
++    kind, value = rule["kind"], rule["value"]
++
++    def case(name: str, accept: bool, **kw: Any) -> Case:
++        return Case(plan_id, rule, errors, name, accept, **kw)
++
++    if kind == "required":
++        return [
++            case("present", True, derived=_derived_value(rule, rules)),
++            case("missing", False, removed=True),
++        ]
++    if kind in ("min_length", "max_length"):
++        past = value - 1 if kind == "min_length" else value + 1
++        out = [case("at-limit", True, value="x" * value)]
++        if past >= 0 and not (kind == "min_length" and value == 0):
++            out.append(case("past-limit", False, value="x" * past))
++        return out
++    if kind in ("min_value", "max_value"):
++        step = rule.get("step", 1)
++        past = _stepped(value, step, -1 if kind == "min_value" else 1)
++        return [case("at-limit", True, value=value), case("past-limit", False, value=past)]
++    if kind == "allowed":
++        out = [case(f"allowed={v}", True, value=v) for v in value]
++        return [*out, case("not-allowed", False, value=_not_allowed(value))]
++    return []
++
++
++def contract_cases(root: Path | None = None) -> list[Case]:
++    """Every provider rule of every `contract/*.json` under `root` (default: the cwd)."""
++    base_dir = (root if root is not None else Path.cwd()) / "contract"
++    cases: list[Case] = []
++    for path in sorted(base_dir.glob("*.json")):
++        doc = json.loads(path.read_text())
++        rules = doc.get("rules") or []
++        for rule in rules:
++            if rule.get("role") == "provider":
++                cases.extend(_cases_of(doc["plan_id"], rule, doc.get("errors") or {}, rules))
++    return cases
++
++
++def _get(body: dict[str, Any], dotted: str) -> Any:
++    node: Any = body
++    for key in dotted.split("."):
++        if not isinstance(node, dict) or key not in node:
++            return _UNSET
++        node = node[key]
++    return node
++
++
++def _set(body: dict[str, Any], dotted: str, value: Any, *, remove: bool = False) -> None:
++    *parents, last = dotted.split(".")
++    node = body
++    for key in parents:
++        child = node.get(key)
++        if not isinstance(child, dict):
++            if remove:
++                return
++            child = node[key] = {}
++        node = child
++    if remove:
++        node.pop(last, None)
++    else:
++        node[last] = value
++
++
++def _shown(case: Case, value: Any) -> str:
++    if case.removed:
++        return "field removed"
++    if isinstance(value, str) and len(value) > 40:
++        return f"{len(value)} characters"
++    return str(value)
++
++
++def _names(where: Any, field: str) -> bool:
++    """True when an error's field entry is `field`, or a path ending in its dotted parts.
++
++    FastAPI reports `loc` as a path such as ["body", "title"].
++    """
++    if where == field:
++        return True
++    parts = field.split(".")
++    return isinstance(where, list) and [str(p) for p in where[-len(parts) :]] == parts
++
++
++def _is_rejection(case: Case, status: int, body: Any) -> bool:
++    rule, errors = case.rule, case.errors
++    fields = errors.get("body") or {}
++    if status != rule.get("status", errors.get("status")):
++        return False
++    listed = fields.get("list")
++    if listed:
++        found = body.get(listed) if isinstance(body, dict) else None
++        candidates = found if isinstance(found, list) else []
++    else:
++        candidates = [body]
++    for item in candidates:
++        if not isinstance(item, dict):
++            continue
++        message = item.get(fields.get("message"))
++        rule_key = fields.get("rule")
++        if (
++            _names(item.get(fields.get("field")), rule["field"])
++            and (not rule_key or item.get(rule_key) == rule.get("code", rule["id"]))
++            and isinstance(message, str)
++            and message
++        ):
++            return True
++    return False
++
++
++def check_case(case: Case, send: Send, base: Base) -> None:
++    """Send the case's request and assert the answer the contract demands.
++
++    The AssertionError names rule, field, expected and actual.
++    """
++    rule = case.rule
++    body = copy.deepcopy(base(rule["endpoint"]))
++    value = case.value
++    if case.derived is not _UNSET:
++        existing = _get(body, rule["field"])
++        value = case.derived if existing is _UNSET else existing
++    if case.removed:
++        _set(body, rule["field"], None, remove=True)
++    else:
++        _set(body, rule["field"], value)
++    status, answer = send(rule["endpoint"], body)
++    if case.accept:
++        ok = 200 <= status < 300
++        expected = "accepted (2xx)"
++    else:
++        ok = _is_rejection(case, status, answer)
++        fields = case.errors.get("body") or {}
++        rule_part = (
++            f" {fields['rule']}={rule.get('code', rule['id'])}" if fields.get("rule") else ""
++        )
++        expected = (
++            f"rejected {rule.get('status', case.errors.get('status'))} with "
++            f"{fields.get('field')}={rule['field']}{rule_part} and a message"
++        )
++    if not ok:
++        text = answer if isinstance(answer, str) else json.dumps(answer, default=str)
++        raise AssertionError(
++            f"contract {case.plan_id} rule {rule['id']} field {rule['field']}: {case.name} "
++            f"({_shown(case, value)}) on {rule['endpoint']}: expected {expected}, "
++            f"got {status} {text[:_BODY_LIMIT]}"
++        )
++
++
++@pytest.fixture()
++def contract_send() -> Send:
++    """(endpoint "POST /todos", body) -> (status, json or text), against the app in-process."""
++    from fastapi.testclient import TestClient
++
++    # by name: an import of the app would sort differently under each repo's isort settings (#1188)
++    app = importlib.import_module("pypiserver.main").app
++    client = TestClient(app)
++
++    def send(endpoint: str, body: dict[str, Any]) -> tuple[int, Any]:
++        method, path = endpoint.split(" ", 1)
++        if "{" in path:
++            raise AssertionError(
++                f"{endpoint} has a path parameter: override contract_send in tests/conftest.py"
++            )
++        response = client.request(method, path, json=body)
++        try:
++            return response.status_code, response.json()
++        except ValueError:
++            return response.status_code, response.text
++
++    return send
++
++
++@pytest.fixture()
++def contract_base() -> Base:
++    """endpoint -> a valid request body.
++
++    Override in tests/conftest.py when an endpoint needs more than `{}`.
++    """
++    return lambda endpoint: {}
+diff --git a/scripts/deps.sh b/scripts/deps.sh
+new file mode 100755
+index 0000000..2745461
+--- /dev/null
++++ b/scripts/deps.sh
+@@ -0,0 +1,161 @@
++#!/usr/bin/env bash
++# Platform-owned (spec 095): the recipes behind `devbox run audit`, `devbox run deps-findings` and `devbox run deps-bump`.
++#   deps.sh audit                    pip-audit what uv.lock pins (#936: not the environment it runs in)
++#   deps.sh findings <out-file>      write pip-audit's JSON report on uv.lock to <out-file>
++#   deps.sh bump <package> <version> move <package> to <version> in uv.lock (and pyproject.toml when needed)
++# Only pyproject.toml and uv.lock ever change.
++set -euo pipefail
++
++[ "${1:-}" = "--" ] && shift
++cmd="${1:-}"
++[ $# -gt 0 ] && shift
++[ "${1:-}" = "--" ] && shift
++here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
++helper="$here/deps_pyproject.py"
++
++PIP_AUDIT_VERSION=2.10.1   # run with uvx, never a devbox package: nothing used it, and a Nix build of it that breaks stops `devbox install`
++
++# pip-audit on an export of uv.lock, so the result depends on the repo, not on the Python that runs it (#936).
++# Every workspace member's dependencies, never the members themselves (#1244: without --all-packages a workspace
++# exports only the root's). pip-audit runs from uvx in its own environment: a Nix pip-audit has no pip, and
++# its pip_api calls `python -m pip` at import even with --disable-pip (#1244).
++#
++# export_lock <recipe> <req-file>: uv.lock must exist and match pyproject.toml (--locked, not --frozen, which
++# exports a stale lock without complaint); otherwise the last stderr line names the file (spec 229).
++export_lock() {
++  local recipe="$1" req="$2"
++  if [ ! -f uv.lock ]; then
++    echo "$recipe: uv.lock: read failed (missing)" >&2
++    return 1
++  fi
++  if ! uv export --locked --no-hashes --no-emit-workspace --all-packages --all-extras > "$req"; then
++    echo "$recipe: uv.lock: uv export --locked failed (out of date with pyproject.toml, or unreadable)" >&2
++    return 1
++  fi
++}
++
++pip_audit() { # <req-file> [pip-audit args]
++  local req="$1"
++  shift
++  uvx --from "pip-audit==$PIP_AUDIT_VERSION" pip-audit -r "$req" --no-deps --disable-pip "$@"
++}
++
++# The vulnerabilities this repo accepts (.trivyignore.yaml, spec 232, #1625): scripts/accepted-cves.sh checks every
++# entry (CVE or GHSA id, statement, expired_at after today and at most 30 days ahead) and prints one `accepted:` line
++# each; an invalid or expired entry fails the audit. Only an id on that list is ignored, nothing else.
++# accepted_ignores prints the accepted lines to stderr and the matching `--ignore-vuln <id>` words to stdout.
++accepted_ignores() {
++  local out id
++  [ -f .trivyignore.yaml ] || return 0
++  [ -f "$here/accepted-cves.sh" ] || return 0
++  if ! out="$(bash "$here/accepted-cves.sh" .trivyignore.yaml)"; then
++    printf '%s\n' "$out" >&2
++    echo "audit: .trivyignore.yaml has an invalid or expired entry: fix it before the audit can pass" >&2
++    return 1
++  fi
++  printf '%s\n' "$out" >&2
++  printf '%s\n' "$out" | sed -n 's/^accepted: \([^ ]*\) (.*/\1/p' | while IFS= read -r id; do
++    printf '%s\n%s\n' --ignore-vuln "$id"
++  done
++}
++
++locked_audit() { # <recipe> [pip-audit args]
++  local recipe="$1" req rc=0 ignores=() line ig
++  shift
++  if [ "$recipe" = audit ]; then
++    ig="$(accepted_ignores)" || return 1
++    while IFS= read -r line; do
++      [ -n "$line" ] && ignores+=("$line")
++    done <<< "$ig"
++  fi
++  req="$(mktemp)"
++  if ! export_lock "$recipe" "$req"; then
++    rm -f "$req"
++    return 1
++  fi
++  pip_audit "$req" ${ignores[@]+"${ignores[@]}"} "$@" || rc=$?
++  rm -f "$req"
++  return "$rc"
++}
++
++findings() {
++  local out="${1:-}"
++  if [ -z "$out" ]; then
++    echo "usage: devbox run deps-findings <out-file>" >&2
++    exit 2
++  fi
++  rm -f "$out"
++  # an unreadable or stale lock stops here; only pip-audit's exit 1 (vulnerabilities found, report written) is tolerated
++  local req
++  req="$(mktemp)"
++  if ! export_lock deps-findings "$req"; then
++    rm -f "$req"
++    exit 1
++  fi
++  pip_audit "$req" -f json -o "$out" >&2 || true
++  rm -f "$req"
++  if [ ! -s "$out" ] || ! python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "$out" 2>/dev/null; then
++    echo "deps-findings: pip-audit wrote no valid JSON report" >&2
++    exit 1
++  fi
++}
++
++lock_ok() { # every locked copy of $1 is $2 or higher
++  python3 "$helper" satisfied "$1" "$2"
++}
++
++bump() {
++  if [ $# -ne 2 ]; then
++    echo "usage: devbox run deps-bump <package> <version>" >&2
++    exit 2
++  fi
++  local pkg="$1" ver="$2" norm
++  norm="$(python3 "$helper" normalize "$pkg")"
++  if [ -z "$(python3 "$helper" locked "$norm")" ]; then
++    echo "deps-bump: $pkg is not a dependency of this repo" >&2
++    exit 2
++  fi
++  # the first lock may fail when a declared specifier excludes the version: the direct path below handles that
++  uv lock --upgrade-package "$norm==$ver" >&2 || true
++  if ! lock_ok "$norm" "$ver"; then
++    if flags="$(python3 "$helper" section "$norm")"; then
++      # direct dependency: raise the lower bound where it is declared
++      # shellcheck disable=SC2086
++      uv add --no-sync $flags "$norm>=$ver" >&2 || { echo "deps-bump: uv add failed for $pkg" >&2; exit 1; }
++    else
++      # transitive dependency: one constraint in [tool.uv] constraint-dependencies
++      python3 "$helper" constrain "$norm" "$ver" || { echo "deps-bump: cannot constrain $pkg" >&2; exit 1; }
++      uv lock >&2 || { echo "deps-bump: uv lock failed for $pkg" >&2; exit 1; }
++    fi
++  fi
++  if ! lock_ok "$norm" "$ver"; then
++    echo "deps-bump: uv.lock still resolves $pkg below $ver" >&2
++    exit 1
++  fi
++}
++
++# bandit scans the package's real location: ./src and <member>/src of a uv workspace (#1327). No such directory, or
++# bandit missing from the dev dependencies, is a failure: a gate that scans nothing must not be green.
++run_bandit() {
++  local dirs=() d
++  for d in src */src; do
++    [ -d "$d" ] && dirs+=("$d")
++  done
++  if [ -z "${dirs[*]:-}" ]; then
++    echo "bandit: no src/ directory (looked for src and <member>/src); nothing would be scanned" >&2
++    return 1
++  fi
++  if ! uv run bandit --version >/dev/null 2>&1; then
++    echo "bandit: not installed in this repo's environment; add it to the dev dependencies: uv add --dev bandit" >&2
++    return 1
++  fi
++  uv run bandit -r "${dirs[@]}" -q
++}
++
++case "$cmd" in
++  audit) locked_audit audit "$@" ;;
++  findings) findings "$@" ;;
++  bump) bump "$@" ;;
++  bandit) run_bandit ;;
++  *) echo "usage: deps.sh audit | findings <out-file> | bandit | bump <package> <version>" >&2; exit 2 ;;
++esac
+diff --git a/scripts/deps_pyproject.py b/scripts/deps_pyproject.py
+new file mode 100644
+index 0000000..af3c0de
+--- /dev/null
++++ b/scripts/deps_pyproject.py
+@@ -0,0 +1,146 @@
++"""Platform-owned (spec 095): helpers for scripts/deps.sh. Standard library only.
++
++Never edits uv.lock.
++
++normalize <pkg>           PEP 503 name
++locked <pkg>              the versions uv.lock has for <pkg>, one per line (nothing when absent)
++satisfied <pkg> <ver>     exit 0 when every locked copy of <pkg> is <ver> or higher
++section <pkg>             uv add flags of the section that declares <pkg>; exit 1 when transitive
++constrain <pkg> <ver>     add "<pkg>>=<ver>" to [tool.uv] constraint-dependencies in pyproject.toml
++"""
++
++from __future__ import annotations
++
++import re
++import sys
++import tomllib
++from pathlib import Path
++
++
++def normalize(name: str) -> str:
++    return re.sub(r"[-_.]+", "-", name).lower()
++
++
++def version_key(v: str) -> tuple[tuple[int, int, str], ...]:
++    parts: list[tuple[int, int, str]] = []
++    for p in re.split(r"[.\-+]", v.lstrip("v")):
++        parts.append((0, int(p), "") if p.isdigit() else (-1, 0, p))
++    return tuple(parts)
++
++
++def locked(pkg: str) -> list[str]:
++    lock = Path("uv.lock")
++    if not lock.is_file():
++        return []
++    data = tomllib.loads(lock.read_text())
++    return [
++        p.get("version", "")
++        for p in data.get("package", [])
++        if normalize(p.get("name", "")) == normalize(pkg)
++    ]
++
++
++def req_name(req: str) -> str:
++    m = re.match(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)", req)
++    return normalize(m.group(1)) if m else ""
++
++
++def section(pkg: str) -> str | None:
++    data = tomllib.loads(Path("pyproject.toml").read_text())
++    want = normalize(pkg)
++    project = data.get("project", {})
++    if any(req_name(r) == want for r in project.get("dependencies", [])):
++        return ""
++    for extra, reqs in project.get("optional-dependencies", {}).items():
++        if any(req_name(r) == want for r in reqs):
++            return f"--optional {extra}"
++    for group, reqs in data.get("dependency-groups", {}).items():
++        if any(isinstance(r, str) and req_name(r) == want for r in reqs):
++            return f"--group {group}"
++    return None
++
++
++def _array_end(text: str, start: int) -> int:
++    """Index after the `]` closing the array that opens at `start` (strings, comments skipped)."""
++    depth, i, quote = 0, start, ""
++    while i < len(text):
++        c = text[i]
++        if quote:
++            if c == "\\" and quote == '"':
++                i += 1
++            elif c == quote:
++                quote = ""
++        elif c in "\"'":
++            quote = c
++        elif c == "#":
++            i = text.index("\n", i) if "\n" in text[i:] else len(text)
++            continue
++        elif c == "[":
++            depth += 1
++        elif c == "]":
++            depth -= 1
++            if depth == 0:
++                return i + 1
++        i += 1
++    raise ValueError("unterminated array")
++
++
++def constrain(pkg: str, ver: str) -> None:
++    path = Path("pyproject.toml")
++    text = path.read_text()
++    entry = f"{normalize(pkg)}>={ver}"
++    header = re.search(r"^\[tool\.uv\][ \t]*(?:#.*)?$", text, re.MULTILINE)
++    if header is None:
++        new = text.rstrip("\n") + f'\n\n[tool.uv]\nconstraint-dependencies = ["{entry}"]\n'
++    else:
++        body_start = header.end()
++        nxt = re.search(r"^\[", text[body_start:], re.MULTILINE)
++        body_end = body_start + nxt.start() if nxt else len(text)
++        key = re.search(
++            r"^constraint-dependencies[ \t]*=[ \t]*\[", text[body_start:body_end], re.MULTILINE
++        )
++        if key is None:
++            new = text[:body_start] + f'\nconstraint-dependencies = ["{entry}"]' + text[body_start:]
++        else:
++            open_at = body_start + key.end() - 1
++            close = _array_end(text, open_at)
++            current = tomllib.loads(text)["tool"]["uv"]["constraint-dependencies"]
++            items = [c for c in current if req_name(c) != normalize(pkg)] + [entry]
++            if "\n" in text[open_at:close]:
++                arr = "[\n" + "".join(f'    "{i}",\n' for i in items) + "]"
++            else:
++                arr = "[" + ", ".join(f'"{i}"' for i in items) + "]"
++            new = text[:open_at] + arr + text[close:]
++    if entry not in tomllib.loads(new).get("tool", {}).get("uv", {}).get(
++        "constraint-dependencies", []
++    ):
++        raise ValueError("the edit did not produce the constraint")
++    path.write_text(new)
++
++
++def main(argv: list[str]) -> int:
++    cmd, args = (argv[0] if argv else ""), argv[1:]
++    if cmd == "normalize" and len(args) == 1:
++        print(normalize(args[0]))
++    elif cmd == "locked" and len(args) == 1:
++        print("\n".join(locked(args[0])))
++    elif cmd == "satisfied" and len(args) == 2:
++        versions = locked(args[0])
++        return (
++            0 if versions and all(version_key(v) >= version_key(args[1]) for v in versions) else 1
++        )
++    elif cmd == "section" and len(args) == 1:
++        flags = section(args[0])
++        if flags is None:
++            return 1
++        print(flags)
++    elif cmd == "constrain" and len(args) == 2:
++        constrain(*args)
++    else:
++        print(__doc__, file=sys.stderr)
++        return 2
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main(sys.argv[1:]))
+diff --git a/scripts/gate.sh b/scripts/gate.sh
+new file mode 100644
+index 0000000..a399490
+--- /dev/null
++++ b/scripts/gate.sh
+@@ -0,0 +1,173 @@
++#!/usr/bin/env bash
++# Decides when a quality gate checked nothing (spec 130). Always called through `bash scripts/gate.sh`.
++#
++#   gate.sh nothing <gate> <what> <fix>        print the line to stderr, exit 1
++#   gate.sh files <gate> <pathspec>...         exit 0 when git tracks at least one matching file
++#   gate.sh tests <gate> <runner> -- <command> [args...]
++#                                              run the command, count the tests that ran
++#                                              runner: pytest | maven | go | vitest | dotnet
++#
++# The line: `<gate>: checked nothing: <what> - <fix>`. There is no setting, variable or argument that skips the decision.
++# `tests` also bounds one test: pytest 120 s (plugin), maven 120 s (JUnit property), go 5 m (-timeout), dotnet 120 s
++# (--blame-hang-timeout), unless the repo sets its own.
++# Same file in every template (scripts/sync-template-copies.py keeps the copies equal); keep it free of Jinja syntax.
++
++usage() {
++  echo "usage: gate.sh nothing <gate> <what> <fix> | files <gate> <pathspec>... | tests <gate> <pytest|maven|go|vitest|dotnet> -- <command> [args...]" >&2
++  exit 2
++}
++
++nothing() {
++  echo "$1: checked nothing: $2 - $3" >&2
++  exit 1
++}
++
++# Sum of tests - skipped over the <testsuite ...> start tags of the given JUnit files; missing files count 0.
++junit_sum() {
++  local f tag t s total=0
++  for f in "$@"; do
++    [ -f "$f" ] || continue
++    while IFS= read -r tag; do
++      [ -n "$tag" ] || continue
++      t=$(printf '%s\n' "$tag" | grep -o '[[:space:]]tests="[0-9]*"' | sed 's/[^0-9]//g' | sed -n 1p)
++      s=$(printf '%s\n' "$tag" | grep -o '[[:space:]]skipped="[0-9]*"' | sed 's/[^0-9]//g' | sed -n 1p)
++      total=$((total + ${t:-0} - ${s:-0}))
++    done <<EOF
++$(sed -e ':a' -e '$!{N;ba' -e '}' -e 's/\n/ /g' "$f" | grep -o '<testsuite[[:space:]][^>]*>')
++EOF
++  done
++  echo "$total"
++}
++
++# Sum of passed + failed over the <Counters ...> elements of the given TRX files; missing files count 0.
++trx_sum() {
++  local f tag p x total=0
++  for f in "$@"; do
++    [ -f "$f" ] || continue
++    tag=$(sed -e ':a' -e '$!{N;ba' -e '}' -e 's/\n/ /g' "$f" | grep -o '<Counters[[:space:]][^>]*>' | sed -n 1p)
++    p=$(printf '%s\n' "$tag" | grep -o '[[:space:]]passed="[0-9]*"' | sed 's/[^0-9]//g' | sed -n 1p)
++    x=$(printf '%s\n' "$tag" | grep -o '[[:space:]]failed="[0-9]*"' | sed 's/[^0-9]//g' | sed -n 1p)
++    total=$((total + ${p:-0} + ${x:-0}))
++  done
++  echo "$total"
++}
++
++# Sum of a numeric JSON key (pretty or compact) in a file; a missing file counts 0.
++json_sum() {
++  local f="$1" key="$2" n total=0
++  [ -f "$f" ] || { echo 0; return; }
++  for n in $(grep -o "\"$key\"[[:space:]]*:[[:space:]]*[0-9]*" "$f" | sed 's/.*://; s/[[:space:]]//g'); do
++    total=$((total + n))
++  done
++  echo "$total"
++}
++
++cmd_tests() {
++  [ "$#" -ge 2 ] || usage
++  local gate="$1" runner="$2" rc ran no_tests=0 tmp
++  shift 2
++  case "$runner" in pytest | maven | go | vitest | dotnet) ;; *) usage ;; esac
++  [ "${1:-}" = "--" ] || usage
++  shift
++  [ "$#" -ge 1 ] || usage
++
++  tmp=$(mktemp -d "${TMPDIR:-/tmp}/gate.XXXXXX") || exit 1
++  trap 'rm -rf "$tmp"' EXIT
++
++  # Per-test limits (spec 197); the command's argv stays as given, except that dotnet gets the hang options appended.
++  case "$runner" in
++    pytest)
++      if [ -f scripts/pytest_limit/platform_test_limit.py ]; then
++        export PYTHONPATH="$PWD/scripts/pytest_limit${PYTHONPATH:+:$PYTHONPATH}"
++        export PYTEST_ADDOPTS="${PYTEST_ADDOPTS:+$PYTEST_ADDOPTS }-p platform_test_limit"
++      fi
++      ;;
++    maven)
++      if ! grep -qs 'junit.jupiter.execution.timeout.default' pom.xml src/test/resources/junit-platform.properties &&
++        ! printf '%s\n' "$*" "${MAVEN_ARGS:-}" "${MAVEN_OPTS:-}" | grep -qs 'junit.jupiter.execution.timeout.default'; then
++        export MAVEN_ARGS="${MAVEN_ARGS:+$MAVEN_ARGS }-Djunit.jupiter.execution.timeout.default=120s"
++      fi
++      ;;
++    go)
++      case " ${GOFLAGS:-} " in
++        *" -timeout"*) ;;
++        *) export GOFLAGS="${GOFLAGS:+$GOFLAGS }-timeout=5m" ;;
++      esac
++      ;;
++    dotnet)
++      case " $* " in
++        *" --blame-hang"*) ;;
++        *) set -- "$@" --blame-hang-timeout 120s --blame-hang-dump-type none ;;
++      esac
++      ;;
++  esac
++
++  case "$runner" in
++    pytest)
++      "$@" "--junitxml=$tmp/junit.xml"
++      rc=$?
++      ran=$(junit_sum "$tmp/junit.xml")
++      [ "$rc" -eq 0 ] || [ "$rc" -eq 5 ] && no_tests=1
++      ;;
++    maven)
++      rm -rf target/surefire-reports target/failsafe-reports
++      "$@"
++      rc=$?
++      ran=$(junit_sum target/surefire-reports/TEST-*.xml target/failsafe-reports/TEST-*.xml)
++      [ "$rc" -eq 0 ] && no_tests=1
++      ;;
++    go)
++      "$@" | tee "$tmp/out"
++      rc=${PIPESTATUS[0]}
++      ran=$(grep -c -E '^[[:space:]]*--- (PASS|FAIL):' "$tmp/out")
++      [ "$rc" -eq 0 ] && no_tests=1
++      ;;
++    dotnet)
++      "$@" --logger "trx;LogFilePrefix=gate" --results-directory "$tmp/trx" 2>&1 | tee "$tmp/out"
++      rc=${PIPESTATUS[0]}
++      ran=$(trx_sum "$tmp"/trx/*.trx)
++      [ "$rc" -eq 0 ] && no_tests=1
++      ;;
++    vitest)
++      export VITEST_GATE_REPORT="$tmp/vitest.json"
++      "$@" 2>&1 | tee "$tmp/out"
++      rc=${PIPESTATUS[0]}
++      ran=$(($(json_sum "$tmp/vitest.json" numPassedTests) + $(json_sum "$tmp/vitest.json" numFailedTests)))
++      if [ "$rc" -eq 0 ] || grep -q 'No test files found' "$tmp/out"; then no_tests=1; fi
++      ;;
++  esac
++
++  if [ "${ran:-0}" -gt 0 ]; then
++    exit "$rc"
++  fi
++  if [ "$no_tests" -eq 1 ]; then
++    echo "$gate: checked nothing: 0 tests ran - add at least one test" >&2
++    [ "$rc" -ne 0 ] && exit "$rc"
++    exit 1
++  fi
++  exit "$rc"
++}
++
++cmd_files() {
++  [ "$#" -ge 2 ] || usage
++  local gate="$1" listed rc
++  shift
++  listed=$(git ls-files -- "$@")
++  rc=$?
++  [ "$rc" -eq 0 ] || exit "$rc"
++  [ -n "$listed" ] && exit 0
++  nothing "$gate" "0 files to scan" 'commit at least one file that the scan does not exclude (`git add`)'
++}
++
++[ "$#" -ge 1 ] || usage
++sub="$1"
++shift
++case "$sub" in
++  nothing)
++    [ "$#" -eq 3 ] || usage
++    nothing "$1" "$2" "$3"
++    ;;
++  files) cmd_files "$@" ;;
++  tests) cmd_tests "$@" ;;
++  *) usage ;;
++esac
+diff --git a/scripts/image-reuse.sh b/scripts/image-reuse.sh
+new file mode 100755
+index 0000000..22c8ffc
+--- /dev/null
++++ b/scripts/image-reuse.sh
+@@ -0,0 +1,258 @@
++#!/usr/bin/env bash
++# Lets main reuse the images and the gates of the pull request run instead of a second full run (platform spec 255).
++#   image-reuse.sh record   in the PR run, after the image jobs: writes ./image-record.json (digests, commit, tree, PR, run)
++#   image-reuse.sh decide   on main: finds the merged PR and its successful ci run, checks every condition in order and
++#                           writes reuse=true|false (and the reason of a full run) to $GITHUB_OUTPUT and the job summary.
++# `decide` always exits 0: a lookup that fails is a full run, never a failed run. Digests and names it reads are
++# untrusted data: a digest must match sha256:<64 hex> before a command sees it. Needs bash, jq, gh and docker only.
++# Platform-owned: /platform:update replaces this file.
++set -euo pipefail
++
++die() {
++  echo "image-reuse record: $1" >&2
++  exit 1
++}
++
++record() {
++  local var
++  for var in GITHUB_REPOSITORY GITHUB_SHA GITHUB_RUN_ID GITHUB_RUN_ATTEMPT PR_NUMBER DIGESTS_DIR; do
++    [ -n "${!var:-}" ] || die "$var is not set"
++  done
++  [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || die "PR_NUMBER is not a number: $PR_NUMBER"
++  [[ "$GITHUB_RUN_ID" =~ ^[1-9][0-9]*$ ]] || die "GITHUB_RUN_ID is not a number: $GITHUB_RUN_ID"
++  [[ "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]] || die "GITHUB_RUN_ATTEMPT is not a number: $GITHUB_RUN_ATTEMPT"
++  [ -d "$DIGESTS_DIR" ] || die "no digests directory $DIGESTS_DIR"
++  local tree sub arch count name images='{}' found=0
++  tree="$(git rev-parse 'HEAD^{tree}' 2>/dev/null)" || die "git rev-parse HEAD^{tree} failed"
++  for sub in "$DIGESTS_DIR"/digests-*; do
++    [ -d "$sub" ] || continue
++    found=1
++    arch="${sub##*/digests-}"
++    count="$(find "$sub" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')"
++    [ "$count" = 1 ] || die "$sub holds $count entries, expected exactly one digest file"
++    name="$(ls -A "$sub")"
++    [[ "$name" =~ ^[0-9a-f]{64}$ ]] || die "$sub holds no 64-hex digest file name"
++    images="$(printf '%s' "$images" | jq -c --arg a "$arch" --arg d "sha256:$name" '.[$a] = $d')"
++  done
++  [ "$found" = 1 ] || die "no digests-<arch> directory in $DIGESTS_DIR"
++  jq -n --arg repo "$GITHUB_REPOSITORY" --argjson pr "$PR_NUMBER" --argjson run "$GITHUB_RUN_ID" \
++    --argjson attempt "$GITHUB_RUN_ATTEMPT" --arg commit "$GITHUB_SHA" --arg tree "$tree" --argjson images "$images" \
++    '{schema: 1, repository: $repo, pr: $pr, run_id: $run, run_attempt: $attempt, commit: $commit, tree: $tree, images: $images}' \
++    > image-record.json.tmp || die "writing image-record.json failed"
++  mv image-record.json.tmp image-record.json
++}
++
++decide_body() {
++  local out="${GITHUB_OUTPUT:-/dev/null}" summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
++  local R="${GITHUB_REPOSITORY:-}" S="${GITHUB_SHA:-}" IMG="${IMAGE:-}" MAT="${MATRIX:-}" ATT="${ATTEST:-false}"
++  local tmp errf reason='' RES='' J=''
++  tmp="$(mktemp -d)"
++  errf="$tmp/err"
++  : > "$errf"
++  trap 'rm -rf "$tmp"' EXIT
++
++  full_run() {
++    reason="$(printf '%s' "$1" | tr '\r\n' '  ')"
++    printf 'reuse=false\nreason=%s\n' "$reason" >> "$out"
++    printf 'full run: %s\n' "$reason" >> "$summary"
++    echo "image-reuse: full run: $reason"
++    exit 0
++  }
++  lookup_fail() { full_run "lookup failed: $1 ($2)"; }
++  # run <what> <command...>: the output lands in RES; a failing command is a failed lookup
++  run() {
++    local what="$1"
++    shift
++    if ! RES="$("$@" 2>"$errf")"; then lookup_fail "$what" "$(sed -n 1p "$errf")"; fi
++  }
++  # jqr <what> <filter> [jq options]: filters the JSON in J into RES
++  jqr() {
++    local what="$1" filter="$2"
++    shift 2
++    if ! RES="$(printf '%s' "$J" | jq -r "$@" "$filter" 2>"$errf")"; then lookup_fail "$what" "$(sed -n 1p "$errf")"; fi
++  }
++
++  local tool
++  for tool in gh jq docker; do
++    command -v "$tool" > /dev/null 2>&1 || lookup_fail "$tool is not available" "command not found"
++  done
++  [ -n "$R" ] && [ -n "$S" ] && [ -n "$IMG" ] && [ -n "$MAT" ] || lookup_fail "environment" "GITHUB_REPOSITORY, GITHUB_SHA, IMAGE or MATRIX is not set"
++  local s7="${S:0:7}" n head headsha cf
++
++  # 1 the merged pull request
++  run "list the pull requests of $s7" gh api "repos/$R/commits/$S/pulls"
++  J="$RES"
++  jqr "read the pull requests of $s7" '[.[] | select(.merged_at != null and .merge_commit_sha == $s and .base.ref == "main")] | .[0] | if . == null then "" else (.number | tostring) end' --arg s "$S"
++  n="$RES"
++  [[ "$n" =~ ^[1-9][0-9]*$ ]] || full_run "no pull request was merged as $s7"
++
++  # 2 not from a fork
++  run "read pull request #$n" gh api "repos/$R/pulls/$n"
++  J="$RES"
++  jqr "read pull request #$n" '(.head.repo.full_name // "") + "\n" + (.head.sha // "") + "\n" + (.changed_files | tostring)'
++  head="$(printf '%s\n' "$RES" | sed -n 1p)"
++  headsha="$(printf '%s\n' "$RES" | sed -n 2p)"
++  cf="$(printf '%s\n' "$RES" | sed -n 3p)"
++  [ "$head" = "$R" ] || full_run "PR #$n comes from a fork"
++  [[ "$headsha" =~ ^[0-9a-f]{40}$ ]] || lookup_fail "read pull request #$n" "head sha is $headsha"
++
++  # 3 the complete file list
++  run "list the files of PR #$n" gh api --paginate "repos/$R/pulls/$n/files"
++  J="$RES"
++  jqr "read the files of PR #$n" 'add // [] | length' -s
++  local k="$RES"
++  [ "$k" = "$cf" ] || full_run "PR #$n lists $k of $cf changed files"
++
++  # 4 no workflow, Dockerfile or trivy-ignore change
++  jqr "read the files of PR #$n" 'add // [] | .[] | .filename, (.previous_filename // empty)' -s
++  local bad
++  bad="$(printf '%s\n' "$RES" | grep -E -m1 -e '^\.github/workflows/' -e '(^|/)Dockerfile[^/]*$' -e '^\.trivyignore\.yaml$' || true)"
++  [ -z "$bad" ] || full_run "PR #$n changes $bad"
++
++  # 5 the successful ci run on the PR's last head. GitHub empties pull_requests of a run once its PR is merged, so an
++  # empty list matches too (head_sha and event select the run; check 7 matches the run's record to the PR).
++  run "list the ci runs of PR #$n" gh api "repos/$R/actions/workflows/ci.yml/runs?event=pull_request&head_sha=$headsha&per_page=50"
++  J="$RES"
++  jqr "read the ci runs of PR #$n" '[.workflow_runs[] | select(.conclusion == "success" and (([.pull_requests[]?.number] | length == 0) or ([.pull_requests[]?.number] | index($n) != null)))] | map(.id) | max // empty' --argjson n "$n"
++  local id="$RES"
++  [[ "$id" =~ ^[1-9][0-9]*$ ]] || full_run "PR #$n has no successful ci run on its head ${headsha:0:7}"
++
++  # 6 every gate job of that run succeeded
++  run "list the jobs of run $id" gh api "repos/$R/actions/runs/$id/jobs?per_page=100"
++  J="$RES"
++  jqr "read the jobs of run $id" '[.jobs[] | .name as $nm | ((["quality", "test", "security", "ci-extra"] | map(select(. as $g | $nm == $g or ($nm | startswith($g + " ")) or (($nm | startswith("$")) and ($nm | test("[^a-z-]" + $g + "[^a-z-]")))))) | .[0]) as $g1 | (if $g1 != null then $g1 elif ($nm | startswith("docker (")) and (($nm | startswith("docker (publish")) | not) then "docker" else null end) as $g | select($g != null) | {gate: $g, name: $nm, url: .html_url, conclusion: (.conclusion // "none")}]' -c
++  local jobs="$RES" gate
++  for gate in quality test security ci-extra docker; do
++    J="$jobs"
++    jqr "read the jobs of run $id" '[.[] | select(.gate == $g)] | length' --arg g "$gate"
++    [ "$RES" != 0 ] || full_run "PR run $id: no $gate job"
++    jqr "read the jobs of run $id" '[.[] | select(.gate == $g and .conclusion != "success")] | .[0] // empty | .name + " concluded " + .conclusion' --arg g "$gate"
++    [ -z "$RES" ] || full_run "PR run $id: $RES"
++  done
++
++  # 7 the image record of that run
++  local dl="$tmp/record"
++  mkdir -p "$dl"
++  if ! gh run download "$id" -R "$R" -n image-record -D "$dl" > /dev/null 2>"$errf" || [ ! -f "$dl/image-record.json" ]; then
++    full_run "PR run $id has no image-record"
++  fi
++  J="$(cat "$dl/image-record.json")"
++  local field want
++  for field in schema repository pr run_id; do
++    case "$field" in
++      schema) want=1 ;;
++      repository) want="$R" ;;
++      pr) want="$n" ;;
++      run_id) want="$id" ;;
++    esac
++    jqr "read the image-record of run $id" '.[$f] | tostring' --arg f "$field"
++    [ "$RES" = "$want" ] || full_run "PR run $id: image-record $field is $RES"
++  done
++
++  # 8 the same tree
++  jqr "read the image-record of run $id" '.tree // ""'
++  local rtree="$RES" rec="$J"
++  run "read the tree of $s7" gh api "repos/$R/git/commits/$S" --jq .tree.sha
++  [ "$RES" = "$rtree" ] || full_run "PR run $id built tree ${rtree:0:12}, main's commit has tree ${RES:0:12}"
++
++  # 9 an image for every architecture
++  J="$MAT"
++  jqr "read the architecture matrix" '.[].arch'
++  local archs_list="$RES" arch dig
++  local -a digs=()
++  while IFS= read -r arch; do
++    J="$rec"
++    jqr "read the image-record of run $id" '.images[$a] // ""' --arg a "$arch"
++    dig="$RES"
++    [[ "$dig" =~ ^sha256:[0-9a-f]{64}$ ]] || full_run "PR run $id built no $arch image"
++    digs+=("$dig")
++  done <<< "$archs_list"
++
++  # 10 the digests resolve in GHCR
++  for dig in "${digs[@]}"; do
++    docker buildx imagetools inspect "$IMG@$dig" > /dev/null 2>&1 || full_run "$IMG@$dig does not resolve in GHCR"
++  done
++
++  # 11 the attestations (public repositories and paid plans only). A digest with no attestation at all (the PR run's
++  # attest step is refused on a private repository of a plan without them) reuses on the run record, with a notice; a
++  # digest whose attestation exists but does not verify is a full run.
++  local unattested=false
++  if [ "$ATT" = true ]; then
++    for dig in "${digs[@]}"; do
++      if ! gh attestation verify "oci://$IMG@$dig" --repo "$R" --signer-workflow "$R/.github/workflows/ci.yml" > /dev/null 2>"$errf"; then
++        if grep -q -i -E 'no attestations? found' "$errf"; then
++          unattested=true
++        else
++          full_run "attestation of $IMG@$dig not verified"
++        fi
++      fi
++    done
++  fi
++  if [ "$unattested" = true ]; then
++    echo "::notice::reused unattested: the PR run's images have no attestation (private repository on a plan without them); reuse rests on the run record"
++  fi
++
++  # reuse
++  J="$MAT"
++  jqr "read the architecture matrix" '[.[].arch]' -c
++  local archs="$RES"
++  J="$rec"
++  jqr "read the image-record of run $id" '.images as $i | $a | map({key: ., value: $i[.]}) | from_entries' -c --argjson a "$archs"
++  local digests="$RES"
++  {
++    printf 'reuse=true\npr=%s\nrun=%s\nrun_url=%s\ntree=%s\ndigests=%s\narchs=%s\n' \
++      "$n" "$id" "${GITHUB_SERVER_URL:-https://github.com}/$R/actions/runs/$id" "$rtree" "$digests" "$archs"
++  } >> "$out"
++  {
++    printf 'reuse: PR #%s run %s on tree %s…\n\n' "$n" "$id" "${rtree:0:12}"
++    if [ "$ATT" != true ] || [ "$unattested" = true ]; then
++      printf 'no attestation: reuse rests on the run record\n\n'
++    fi
++    printf '| gate | PR run job | conclusion |\n| --- | --- | --- |\n'
++  } >> "$summary"
++  J="$jobs"
++  jqr "read the jobs of run $id" '.[] | "| " + .gate + " | [" + .name + "](" + .url + ") | " + .conclusion + " |"'
++  printf '%s\n' "$RES" >> "$summary"
++  exit 0
++}
++
++# kill_tree <pid>: ends a process and everything it started
++kill_tree() {
++  local child
++  for child in $(pgrep -P "$1" 2> /dev/null || true); do kill_tree "$child"; done
++  kill "$1" 2> /dev/null || true
++}
++
++# decide: runs the decision under an overall deadline (IMAGE_REUSE_DEADLINE_SECONDS, default 30; spec 255, AC-255.3).
++# Over it the lookup is cut off and the answer is a full run, never a failed run.
++decide() {
++  local deadline="${IMAGE_REUSE_DEADLINE_SECONDS:-30}" ticks pid=0 status=0 waited=0
++  [[ "$deadline" =~ ^[1-9][0-9]*$ ]] || deadline=30
++  ticks=$((deadline * 5))
++  decide_body &
++  pid=$!
++  while kill -0 "$pid" 2> /dev/null; do
++    if [ "$waited" -ge "$ticks" ]; then
++      kill_tree "$pid"
++      wait "$pid" 2> /dev/null || true
++      local reason="the reuse decision took over ${deadline} s"
++      printf 'reuse=false\nreason=%s\n' "$reason" >> "${GITHUB_OUTPUT:-/dev/null}"
++      printf 'full run: %s\n' "$reason" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
++      echo "image-reuse: full run: $reason"
++      exit 0
++    fi
++    sleep 0.2
++    waited=$((waited + 1))
++  done
++  wait "$pid" || status=$?
++  exit "$status"
++}
++
++case "${1:-}" in
++  record) record ;;
++  decide) decide ;;
++  *)
++    echo "usage: image-reuse.sh record|decide" >&2
++    exit 2
++    ;;
++esac
+diff --git a/scripts/outage_proxy.py b/scripts/outage_proxy.py
+new file mode 100644
+index 0000000..d5f1886
+--- /dev/null
++++ b/scripts/outage_proxy.py
+@@ -0,0 +1,183 @@
++"""A TCP proxy that simulates a dependency outage in tests (#1453; platform-owned file).
++
++Put it in front of the test database (or any TCP service) and point the app at the proxy:
++
++    from scripts.outage_proxy import OutageProxy
++
++    @pytest.fixture()
++    def db_proxy(postgres_url: str) -> Iterator[OutageProxy]:
++        with OutageProxy.for_url(postgres_url) as proxy:
++            yield proxy          # give the app proxy.url instead of postgres_url
++
++    def test_answers_503_while_the_database_is_down(db_proxy, ...):
++        db_proxy.cut()           # live connections are reset, new ones refused
++        ...                      # assert 503
++        db_proxy.restore()       # same port again: the app recovers
++        ...                      # assert 200
++
++It behaves the same on Linux and macOS: the accept loop waits in select() with a wake-up socket
++instead of blocking in accept() (closing a listening socket does not wake accept() on Linux), every
++live connection is shut down (SHUT_RDWR) before it is closed, and cut() returns only after every
++proxy thread has ended, so no connection is accepted after it.
++"""
++
++from __future__ import annotations
++
++import selectors
++import socket
++import threading
++from types import TracebackType
++from urllib.parse import urlsplit, urlunsplit
++
++_JOIN_TIMEOUT = 5.0
++
++
++def _close(sock: socket.socket) -> None:
++    try:
++        sock.shutdown(socket.SHUT_RDWR)
++    except OSError:
++        pass
++    sock.close()
++
++
++class OutageProxy:
++    """Forwards 127.0.0.1:<port> to a target; cut() and restore() switch it off and on."""
++
++    host = "127.0.0.1"
++
++    def __init__(self, target_host: str, target_port: int, dsn: str = "") -> None:
++        self._target = (target_host, target_port)
++        self._dsn = dsn
++        self._lock = threading.Lock()
++        self._conns: list[socket.socket] = []
++        self._threads: list[threading.Thread] = []
++        self._listener: socket.socket | None = None
++        self._accepting: threading.Thread | None = None
++        self._wake_r, self._wake_w = socket.socketpair()
++        self._stop = threading.Event()
++        self.port = 0
++        self.restore()
++
++    @classmethod
++    def for_url(cls, dsn: str, default_port: int = 5432) -> OutageProxy:
++        """A proxy in front of the host and port of a URL such as postgresql://u:p@host:5432/db."""
++        parts = urlsplit(dsn)
++        return cls(parts.hostname or "localhost", parts.port or default_port, dsn)
++
++    @property
++    def url(self) -> str:
++        """The URL given to for_url, with its host and port replaced by the proxy's."""
++        parts = urlsplit(self._dsn)
++        userinfo = parts.netloc.rpartition("@")[0]
++        netloc = f"{userinfo}@{self.host}:{self.port}" if userinfo else f"{self.host}:{self.port}"
++        return urlunsplit(parts._replace(netloc=netloc))
++
++    @property
++    def is_cut(self) -> bool:
++        return self._listener is None
++
++    def restore(self) -> None:
++        """Listen again (on the same port after a cut) and forward new connections."""
++        if self._listener is not None:
++            return
++        listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
++        listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
++        listener.bind((self.host, self.port))
++        listener.listen(64)
++        listener.setblocking(False)
++        self.port = listener.getsockname()[1]
++        self._stop.clear()
++        self._listener = listener
++        self._accepting = threading.Thread(
++            target=self._accept_loop, args=(listener,), name="outage-proxy-accept", daemon=True
++        )
++        self._accepting.start()
++
++    def cut(self) -> None:
++        """Refuse new connections and reset the live ones; returns when every proxy thread ended."""
++        listener, self._listener = self._listener, None
++        if listener is None:
++            return
++        self._stop.set()
++        self._wake_w.send(b"x")
++        if self._accepting is not None:
++            self._accepting.join(_JOIN_TIMEOUT)
++        listener.close()
++        while True:  # drain the wake-up byte(s) so the next restore() starts clean
++            self._wake_r.setblocking(False)
++            try:
++                if not self._wake_r.recv(64):
++                    break
++            except OSError:
++                break
++        with self._lock:
++            conns, self._conns = self._conns, []
++            threads, self._threads = self._threads, []
++        for sock in conns:
++            _close(sock)
++        for thread in threads:
++            thread.join(_JOIN_TIMEOUT)
++
++    def close(self) -> None:
++        self.cut()
++        self._wake_r.close()
++        self._wake_w.close()
++
++    def __enter__(self) -> OutageProxy:
++        return self
++
++    def __exit__(
++        self,
++        exc_type: type[BaseException] | None,
++        exc: BaseException | None,
++        tb: TracebackType | None,
++    ) -> None:
++        self.close()
++
++    def _accept_loop(self, listener: socket.socket) -> None:
++        with selectors.DefaultSelector() as selector:
++            selector.register(listener, selectors.EVENT_READ)
++            selector.register(self._wake_r, selectors.EVENT_READ)
++            while not self._stop.is_set():
++                ready = [key.fileobj for key, _ in selector.select()]
++                if self._stop.is_set() or self._wake_r in ready:
++                    return
++                try:
++                    client, _ = listener.accept()
++                except (BlockingIOError, InterruptedError):
++                    continue
++                except OSError:
++                    return
++                self._forward(client)
++
++    def _forward(self, client: socket.socket) -> None:
++        client.setblocking(True)
++        try:
++            upstream = socket.create_connection(self._target, timeout=_JOIN_TIMEOUT)
++        except OSError:
++            _close(client)
++            return
++        upstream.settimeout(None)
++        pumps = [
++            threading.Thread(target=self._pump, args=(a, b), name="outage-proxy-pump", daemon=True)
++            for a, b in ((client, upstream), (upstream, client))
++        ]
++        with self._lock:
++            self._conns += [client, upstream]
++            self._threads += pumps
++        for pump in pumps:
++            pump.start()
++
++    @staticmethod
++    def _pump(src: socket.socket, dst: socket.socket) -> None:
++        try:
++            while data := src.recv(65536):
++                dst.sendall(data)
++        except OSError:
++            pass
++        finally:
++            for sock in (src, dst):
++                try:
++                    sock.shutdown(socket.SHUT_RDWR)
++                except OSError:
++                    pass
+diff --git a/scripts/pytest_limit/platform_test_limit.py b/scripts/pytest_limit/platform_test_limit.py
+new file mode 100644
+index 0000000..6e5ee82
+--- /dev/null
++++ b/scripts/pytest_limit/platform_test_limit.py
+@@ -0,0 +1,219 @@
++"""Per-test time limit for the generated test runs (spec 197).
++
++scripts/gate.sh loads this plugin (`-p platform_test_limit`) when the file exists.
++A test that runs past LIMIT_S seconds in its setup, body or teardown is failed with
++its test id and the limit; the run goes on with the next test. Stdlib and pytest only.
++
++The SIGALRM limit steps aside (arms nothing) when pytest-timeout is active, for a
++test with a `timeout` marker, and where SIGALRM is missing, the thread is not the
++main one or another tool already owns SIGALRM.
++
++Backstop: a test can swallow the limit's exception (a teardown that waits again),
++ignore SIGALRM or block in C code. GRACE_S seconds after its limit (its own one when
++the test or repo sets it, LIMIT_S otherwise) the process prints `hung: <test id>`
++and every thread's stack to stderr and exits, so the run never waits on it longer;
++under pytest-xdist the worker is replaced and the run goes on. A test or repo that
++turns its limit off (timeout 0) gets no backstop either.
++
++`cplat quiet test-fast` reads the limits a test sets itself from the file named by
++PLATFORM_TEST_LIMITS_FILE, and SIGUSR2 makes every test process print its stacks.
++"""
++
++import faulthandler
++import os
++import signal
++import sys
++import threading
++from collections.abc import Callable, Generator
++from types import FrameType
++
++import pytest
++
++LIMIT_S = 120
++GRACE_S = 30
++EXIT_CODE = 1
++LIMITS_ENV = "PLATFORM_TEST_LIMITS_FILE"
++STACKS_SIGNAL = "SIGUSR2"
++
++_stderr_fd: int | None = None
++_stacks_registered = False
++
++
++def _number(value: object) -> float | None:
++    try:
++        return float(str(value)) if value not in (None, "") else None
++    except (TypeError, ValueError):
++        return None
++
++
++def _pytest_timeout_value(config: pytest.Config) -> float | None:
++    """The pytest-timeout limit above 0 (option, ini value or PYTEST_TIMEOUT), else None."""
++    candidates = [os.environ.get("PYTEST_TIMEOUT")]
++    try:
++        candidates.append(config.getoption("timeout", default=None))
++    except ValueError:
++        pass
++    try:
++        candidates.append(config.getini("timeout"))
++    except (ValueError, KeyError):
++        pass
++    for value in candidates:
++        number = _number(value)
++        if number is not None and number > 0:
++            return number
++    return None
++
++
++def _pytest_timeout_active(config: pytest.Config) -> bool:
++    return _pytest_timeout_value(config) is not None
++
++
++def _own_limit(item: pytest.Item) -> float | None:
++    """The limit the test (`timeout` marker) or repo (pytest-timeout) sets; 0: off, None: unset."""
++    marker = item.get_closest_marker("timeout")
++    if marker is not None:
++        value = _number(marker.args[0] if marker.args else marker.kwargs.get("timeout"))
++        if value is not None:
++            return max(value, 0.0)
++    return _pytest_timeout_value(item.config)
++
++
++def _can_arm(item: pytest.Item) -> bool:
++    if not hasattr(signal, "SIGALRM") or not hasattr(signal, "setitimer"):
++        return False
++    if threading.current_thread() is not threading.main_thread():
++        return False
++    if signal.getsignal(signal.SIGALRM) not in (signal.SIG_DFL, None):
++        return False
++    if item.get_closest_marker("timeout") is not None:
++        return False
++    return not _pytest_timeout_active(item.config)
++
++
++def _write(text: str) -> None:
++    fd = _stderr_fd if _stderr_fd is not None else 2
++    try:
++        os.write(fd, text.encode(errors="replace"))
++    except OSError:
++        pass
++
++
++def _record(line: str) -> None:
++    """Append a line to the file named by PLATFORM_TEST_LIMITS_FILE, which `cplat quiet` reads."""
++    path = os.environ.get(LIMITS_ENV)
++    if not path:
++        return
++    try:
++        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
++        try:
++            os.write(fd, f"{line}\n".encode(errors="replace"))
++        finally:
++            os.close(fd)
++    except OSError:
++        pass
++
++
++def _record_limit(nodeid: str, seconds: float) -> None:
++    """`limit <seconds> <test id>` for a test with its own limit (0: none)."""
++    _record(f"limit {seconds:g} {nodeid}")
++
++
++def pytest_configure(config: pytest.Config) -> None:
++    global _stderr_fd, _stacks_registered
++    try:
++        _stderr_fd = os.dup(sys.stderr.fileno())
++    except (AttributeError, OSError, ValueError):
++        try:
++            _stderr_fd = os.dup(2)
++        except OSError:
++            _stderr_fd = None
++    sig = getattr(signal, STACKS_SIGNAL, None)
++    main = threading.current_thread() is threading.main_thread()
++    if sig is not None and _stderr_fd is not None and main:
++        if signal.getsignal(sig) in (signal.SIG_DFL, signal.SIG_IGN, None):
++            faulthandler.register(sig, file=_stderr_fd, all_threads=True)
++            _stacks_registered = True
++            _record(f"pid {os.getpid()}")  # `cplat quiet` sends the signal to these processes
++
++
++def pytest_unconfigure(config: pytest.Config) -> None:
++    global _stderr_fd, _stacks_registered
++    if _stacks_registered:
++        faulthandler.unregister(getattr(signal, STACKS_SIGNAL))
++        _stacks_registered = False
++    if _stderr_fd is not None:
++        try:
++            os.close(_stderr_fd)
++        except OSError:
++            pass
++        _stderr_fd = None
++
++
++def _arm_backstop(item: pytest.Item, limit: float) -> tuple[threading.Timer, bool]:
++    """A timer that names the test, prints every stack and exits GRACE_S seconds after `limit`;
++    for a main thread that never lets the timer run, faulthandler's own watchdog 5 s later.
++    Returns the timer and whether the watchdog is armed."""
++    after = limit + GRACE_S
++
++    def fire() -> None:
++        _write(
++            f"\nhung: {item.nodeid} (no end after {after:g} s: the per-test limit of {limit:g} s"
++            f" plus {GRACE_S} s grace); stopping the test process\n"
++        )
++        try:
++            if _stderr_fd is not None:
++                faulthandler.dump_traceback(file=_stderr_fd, all_threads=True)
++            else:
++                faulthandler.dump_traceback(all_threads=True)
++        finally:
++            os._exit(EXIT_CODE)
++
++    timer = threading.Timer(after, fire)
++    timer.daemon = True
++    timer.start()
++    watchdog = False
++    try:
++        ini = float(item.config.getini("faulthandler_timeout") or 0)
++    except (ValueError, KeyError, TypeError):
++        ini = 0.0
++    # a repo's own faulthandler_timeout owns the one watchdog
++    if ini <= 0 and _stderr_fd is not None:
++        faulthandler.dump_traceback_later(after + 5, exit=True, file=_stderr_fd)
++        watchdog = True
++    return timer, watchdog
++
++
++def _alarm_handler(item: pytest.Item) -> Callable[[int, FrameType | None], None]:
++    def on_alarm(signum: int, frame: FrameType | None) -> None:
++        signal.setitimer(signal.ITIMER_REAL, LIMIT_S)  # a blocking teardown is stopped too
++        message = f"Timeout (>{LIMIT_S}s): {item.nodeid} ran past the per-test limit of {LIMIT_S} s"
++        raise pytest.fail.Exception(message, pytrace=False)
++
++    return on_alarm
++
++
++@pytest.hookimpl(hookwrapper=True)
++def pytest_runtest_protocol(
++    item: pytest.Item, nextitem: pytest.Item | None
++) -> Generator[None, None, None]:
++    own = _own_limit(item)
++    if own is not None:
++        _record_limit(item.nodeid, own + GRACE_S if own > 0 else 0)
++    limit = LIMIT_S if own is None else own
++    timer, watchdog = _arm_backstop(item, limit) if limit > 0 else (None, False)
++    try:
++        if not _can_arm(item):
++            yield
++            return
++        previous = signal.signal(signal.SIGALRM, _alarm_handler(item))
++        signal.setitimer(signal.ITIMER_REAL, LIMIT_S)
++        try:
++            yield
++        finally:
++            signal.setitimer(signal.ITIMER_REAL, 0)
++            signal.signal(signal.SIGALRM, previous)
++    finally:
++        if timer is not None:
++            timer.cancel()
++        if watchdog:
++            faulthandler.cancel_dump_traceback_later()
+diff --git a/scripts/smoke.sh b/scripts/smoke.sh
+new file mode 100755
+index 0000000..7116c65
+--- /dev/null
++++ b/scripts/smoke.sh
+@@ -0,0 +1,30 @@
++#!/usr/bin/env bash
++# devbox run smoke: run the smoke-tagged tests against a running deployment (platform-owned, spec 091).
++# Prints `PASS|FAIL|SKIP  <path>::<name>` per test, then `smoke: <p> passed, <f> failed, <s> skipped`
++# (or `0 smoke tests`). Exit 2 without SMOKE_BASE_URL, 1 when a test or the runner fails.
++# SMOKE_READ_ONLY=1 (set by the platform outside dev, SMOKE_ENV names the environment) skips the tests
++# marked `@pytest.mark.writes`, so only dev gets smoke data (#474).
++set -uo pipefail
++
++base="${SMOKE_BASE_URL:-}"
++if [ -z "$base" ]; then
++  echo "ERROR: SMOKE_BASE_URL is not set: devbox run smoke runs the smoke tests against a running deployment, e.g. SMOKE_BASE_URL=https://<host> devbox run smoke" >&2
++  exit 2
++fi
++while [ "${base%/}" != "$base" ]; do base="${base%/}"; done
++export SMOKE_BASE_URL="$base"
++if [ "${SMOKE_READ_ONLY:-}" = "1" ]; then
++  echo "read-only smoke${SMOKE_ENV:+ in $SMOKE_ENV}: tests marked @pytest.mark.writes are skipped" >&2
++fi
++
++out="$(mktemp)"
++trap 'rm -f "$out"' EXIT
++
++uv run python -m pytest tests/ -p scripts.smoke_pytest -m smoke --smoke-report --no-cov -p no:cacheprovider 2>&1 | tee "$out"
++rc="${PIPESTATUS[0]}"
++
++if ! grep -qE '^(smoke: [0-9]+ passed, [0-9]+ failed, [0-9]+ skipped|0 smoke tests|FAIL  \(smoke recipe\))$' "$out"; then
++  echo "FAIL  (smoke recipe)"
++  [ "$rc" -eq 0 ] && rc=1
++fi
++exit "$rc"
+diff --git a/scripts/smoke_pytest.py b/scripts/smoke_pytest.py
+new file mode 100644
+index 0000000..f739ea5
+--- /dev/null
++++ b/scripts/smoke_pytest.py
+@@ -0,0 +1,102 @@
++"""pytest plugin of `devbox run smoke` (platform-owned: /shared:update-service refreshes it).
++
++Loaded with `-p scripts.smoke_pytest`. It registers the `smoke` and `writes` markers, provides the
++`smoke_base_url` fixture, skips smoke tests when SMOKE_BASE_URL is empty (so `devbox run test`
++and `ci` never reach a deployment) and, with `--smoke-report`, prints one
++`PASS|FAIL|SKIP  <nodeid>` line per smoke test and a summary line (spec 091).
++
++With SMOKE_READ_ONLY=1 (the platform sets it outside dev, with SMOKE_ENV naming the environment)
++every test marked `@pytest.mark.writes` is skipped, so staging and prod get no smoke data (#474).
++"""
++
++from __future__ import annotations
++
++import os
++
++import pytest
++
++_RESULTS: dict[str, str] = {}
++_EXIT: list[int] = []
++
++
++def _base_url() -> str:
++    return os.environ.get("SMOKE_BASE_URL", "").strip().rstrip("/")
++
++
++def _read_only() -> bool:
++    return os.environ.get("SMOKE_READ_ONLY", "").strip() == "1"
++
++
++def pytest_addoption(parser: pytest.Parser) -> None:
++    parser.addoption(
++        "--smoke-report",
++        action="store_true",
++        default=False,
++        help="print one PASS/FAIL/SKIP line per smoke test and a summary line",
++    )
++
++
++def pytest_configure(config: pytest.Config) -> None:
++    config.addinivalue_line("markers", "smoke: runs against a deployment (SMOKE_BASE_URL)")
++    config.addinivalue_line(
++        "markers", "writes: a smoke test that creates or changes data; runs only in dev"
++    )
++
++
++@pytest.fixture()
++def smoke_base_url() -> str:
++    """The base URL of the deployment under test, without a trailing slash."""
++    url = _base_url()
++    if not url:
++        pytest.skip("SMOKE_BASE_URL is not set")
++    return url
++
++
++def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
++    if not _base_url():
++        skip = pytest.mark.skip(reason="SMOKE_BASE_URL is not set")
++        for item in items:
++            if item.get_closest_marker("smoke") is not None:
++                item.add_marker(skip)
++        return
++    if _read_only():
++        env = os.environ.get("SMOKE_ENV", "").strip() or "this environment"
++        reason = f"writes data: read-only smoke in {env} (SMOKE_READ_ONLY=1)"
++        writes = pytest.mark.skip(reason=reason)
++        for item in items:
++            if item.get_closest_marker("writes") is not None:
++                item.add_marker(writes)
++
++
++def pytest_runtest_logreport(report: pytest.TestReport) -> None:
++    if report.failed:
++        _RESULTS[report.nodeid] = "FAIL"
++    elif report.skipped:
++        _RESULTS.setdefault(report.nodeid, "SKIP")
++    elif report.when == "call":
++        _RESULTS.setdefault(report.nodeid, "PASS")
++
++
++def pytest_unconfigure(config: pytest.Config) -> None:
++    """Runs after pytest's own summary line, so the result lines are the last thing printed."""
++    if not config.getoption("--smoke-report", default=False):
++        return
++    if _EXIT and _EXIT[0] not in (pytest.ExitCode.OK, pytest.ExitCode.TESTS_FAILED):
++        # the runner itself broke: there are no reliable result lines
++        print("FAIL  (smoke recipe)", flush=True)
++        return
++    if not _RESULTS:
++        print("0 smoke tests", flush=True)
++        return
++    for nodeid, result in _RESULTS.items():
++        print(f"{result}  {nodeid}")
++    counts = {r: sum(1 for v in _RESULTS.values() if v == r) for r in ("PASS", "FAIL", "SKIP")}
++    p, f, k = counts["PASS"], counts["FAIL"], counts["SKIP"]
++    print(f"smoke: {p} passed, {f} failed, {k} skipped", flush=True)
++
++
++def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
++    no_tests = exitstatus == pytest.ExitCode.NO_TESTS_COLLECTED
++    if session.config.getoption("--smoke-report") and no_tests:
++        session.exitstatus = pytest.ExitCode.OK
++    _EXIT.append(int(session.exitstatus))
+diff --git a/scripts/spec-check.sh b/scripts/spec-check.sh
+new file mode 100755
+index 0000000..73f5471
+--- /dev/null
++++ b/scripts/spec-check.sh
+@@ -0,0 +1,32 @@
++#!/usr/bin/env bash
++# spec-check (ADR-026): validate docs/specs/ and trace the acceptance criteria of built specs to tests, with the
++# platform's `cplat spec ci` at the version this repo was generated from (`ref:` in .platform-version).
++# Warnings only; SPEC_CHECK_STRICT=1 turns them into errors. Needs git and uv (CI: astral-sh/setup-uv).
++set -euo pipefail
++[ -d docs/specs ] || { echo "spec-check: no docs/specs/ yet, nothing to check"; exit 0; }
++ref=$( { sed -n 's/^ref: *//p' .platform-version 2>/dev/null || true; } | head -1)  # no stamp (adopted repo): main
++ref=${ref:-main}
++dir="${XDG_CACHE_HOME:-$HOME/.cache}/sdlc-foundry-spec-check/$ref"
++fetch() {
++  rm -rf "$dir" && mkdir -p "$dir"
++  git -C "$dir" init -q && git -C "$dir" remote add origin https://github.com/ika100/sdlc-foundry.git
++  git -C "$dir" fetch -q --depth 1 origin "$1" && git -C "$dir" checkout -q FETCH_HEAD
++}
++# a release tag never changes, so its checkout is reused; a branch (main) is fetched every time
++if [ -n "${SPEC_CHECK_PLATFORM:-}" ]; then  # a local platform checkout (platform development, tests)
++  dir=$SPEC_CHECK_PLATFORM
++else
++  case "$ref" in v[0-9]*) [ -f "$dir/scripts/cplat/cplat.py" ] || fetch "$ref" ;; *) fetch "$ref" ;; esac
++fi
++if [ ! -f "$dir/scripts/cplat/spec.py" ] && [ -z "${SPEC_CHECK_PLATFORM:-}" ] && [ "$ref" != main ]; then
++  echo "spec-check: platform $ref predates spec checks (ADR-026); using main"
++  ref=main; dir="${XDG_CACHE_HOME:-$HOME/.cache}/sdlc-foundry-spec-check/main"; fetch main
++fi
++if [ ! -f "$dir/scripts/cplat/spec.py" ]; then
++  echo "spec-check: the platform has no spec checks yet; skipped"
++  exit 0
++fi
++if [ "${SPEC_CHECK_STRICT:-}" = "1" ]; then
++  exec uv run --quiet "$dir/scripts/cplat/cplat.py" spec ci --strict
++fi
++exec uv run --quiet "$dir/scripts/cplat/cplat.py" spec ci
+diff --git a/scripts/token-check.sh b/scripts/token-check.sh
+new file mode 100644
+index 0000000..e20c9b5
+--- /dev/null
++++ b/scripts/token-check.sh
+@@ -0,0 +1,28 @@
++#!/usr/bin/env bash
++# token-check (spec 235): warn before a platform token in this repo expires, with the platform's `cplat tokens check`, at the version
++# this repo was generated from (`ref:` in .platform-version). Runs from .github/workflows/tokens.yml. Usage: token-check.sh <SECRET>...
++# TOKENS_PLATFORM=<dir> uses a local platform checkout (platform development, tests).
++set -euo pipefail
++ref=$( { sed -n 's/^ref: *//p' .platform-version 2>/dev/null || true; } | head -1)  # no stamp (adopted repo): main
++ref=${ref:-main}
++dir="${XDG_CACHE_HOME:-$HOME/.cache}/sdlc-foundry-spec-check/$ref"
++fetch() {
++  rm -rf "$dir" && mkdir -p "$dir"
++  git -C "$dir" init -q && git -C "$dir" remote add origin https://github.com/ika100/sdlc-foundry.git
++  git -C "$dir" fetch -q --depth 1 origin "$1" && git -C "$dir" checkout -q FETCH_HEAD
++}
++# a release tag never changes, so its checkout is reused; a branch (main) is fetched every time
++if [ -n "${TOKENS_PLATFORM:-}" ]; then
++  dir=$TOKENS_PLATFORM
++else
++  case "$ref" in v[0-9]*) [ -f "$dir/scripts/cplat/cplat.py" ] || fetch "$ref" ;; *) fetch "$ref" ;; esac
++fi
++if [ ! -f "$dir/scripts/cplat/tokens.py" ]; then
++  msg="token check: platform $ref has no token check (spec 235); run /platform:update"
++  echo "$msg"
++  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "$msg" >> "$GITHUB_STEP_SUMMARY"; fi
++  exit 0
++fi
++args=()
++for secret in "$@"; do args+=(--secret "$secret"); done
++exec uv run --quiet "$dir/scripts/cplat/cplat.py" tokens check --repo-dir . "${args[@]}"
