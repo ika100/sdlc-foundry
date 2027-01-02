@@ -33,6 +33,8 @@ def _own_tmpdir() -> None:
     suitetemp.sweep(base)
     own, _lock = suitetemp.create(base)   # the descriptor stays open, and so the lock held, until the process ends
     os.environ["TMPDIR"] = str(own)
+    os.environ["CPLAT_NO_LEFTOVER_SWEEP"] = "1"
+    os.environ["CPLAT_UNIT_TMP_ROOT"] = str(own)  # #1899: the per-worktree folders of units started for temporary repos go with the run
     tempfile.tempdir = None
     atexit.register(suitetemp.remove, own)
 
@@ -73,6 +75,19 @@ def _gh_guard_dir(tmp_path_factory):
     gh.write_text(with_prelude('#!/bin/sh\necho "tests never call GitHub: gh $*" >&2\nexit 127\n'))
     gh.chmod(0o755)
     return d
+
+
+@pytest.fixture(autouse=True)
+def _the_subagent_probe_answers_from_a_passing_stream(monkeypatch):
+    """Spec 297: no test starts a real probe session. `preflight_session.REAL_RUN` keeps the original; the probe answers with the
+    stream of `probe_stream.passing_lines` (every command reached the shell, zero usage) unless a test replaces `run` itself."""
+    import preflight_session
+    from probe_stream import passing_lines
+
+    def answer(argv, cwd, env):
+        return preflight_session.Outcome(lines=passing_lines(argv[argv.index("-p") + 1]), stderr="", returncode=0, timed_out=False)
+
+    monkeypatch.setattr(preflight_session, "run", answer)
 
 
 @pytest.fixture(autouse=True)

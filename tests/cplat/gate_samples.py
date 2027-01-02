@@ -11,7 +11,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 GATES = ROOT / "tests" / "cplat" / "fixtures" / "gates"
-RECAPTURE = "uv run scripts/gate-samples.py capture --repo <owner/repo> --commit <sha> --tag <vX.Y.Z>"
+RECAPTURE = ("cplat platform gate-samples refresh (or: uv run scripts/gate-samples.py capture --repo <owner/repo> "
+             "--commit <sha> --tag <vX.Y.Z>)")
 
 
 def _manifest() -> dict:

@@ -316,7 +316,7 @@ def test_check_reference_refuses_its_combinations_ac_286_5(world, store, referen
     assert reference["calls"] == [] and world.log == [] and benchmark_records(store) == []
 
 
-@pytest.mark.parametrize("workflow", ["fix-rounds", "ux-plan", "test-review", "explore-stop"])
+@pytest.mark.parametrize("workflow", ["fix-rounds", "ux-plan", "test-review"])
 def test_check_reference_is_for_the_graded_workflows_only_ac_286_5(world, store, reference, workflow):  # AC-286.5
     with pytest.raises(PlatformError, match="has no hidden tests"):
         runs.main(["benchmark", workflow, "--check-reference"])

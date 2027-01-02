@@ -173,6 +173,7 @@ def for_run(rec: dict, *, ended_at: str, budget_s: float = 10.0, peek: bool = Fa
         phases = [(str(p.get("name")), _time(p.get("started_at")) or start, _time(p.get("ended_at")) or ended)
                   for p in rec.get("phases") or [] if isinstance(p, dict)]
         malformed = 0
+        probe_session = ((rec.get("preflight") or {}).get("probe") or {}).get("session_id")   # spec 297: not the run's
         for e in mine:
             own = e.get("mode") == "own"
             if e.get("session"):
@@ -182,6 +183,8 @@ def for_run(rec: dict, *, ended_at: str, budget_s: float = 10.0, peek: bool = Fa
             else:
                 continue
             for s in found:
+                if probe_session and s.session_id == probe_session:
+                    continue
                 if not s.found:
                     reasons.append(f"transcript not found: {s.session_id}")
                     continue

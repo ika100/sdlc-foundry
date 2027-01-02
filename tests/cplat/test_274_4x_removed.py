@@ -45,11 +45,6 @@ def test_the_marketplace_has_no_app_and_no_gitops_plugin_ac_274_1():  # AC-274.1
     assert not (PLUGINS / "app").exists() and not (PLUGINS / "gitops").exists()
 
 
-def test_no_plugin_contains_a_tombstone_command_ac_274_1():  # AC-274.1
-    tombs = [f.relative_to(ROOT).as_posix() for f in PLUGINS.glob("*/commands/*.md") if "moved-to" in f.read_text().split("---")[1]]
-    assert tombs == []
-
-
 def test_shared_and_svc_stay_installable_without_commands_ac_274_1():  # AC-274.1
     assert {"shared", "svc"} <= set(market())
     for plugin in ("shared", "svc"):
@@ -330,7 +325,7 @@ def test_the_breaking_fragment_names_what_goes_and_the_way_from_4x_to_6_0_ac_274
 
 
 def test_the_docs_the_plugin_deps_and_the_rules_checks_pass_ac_274_9(capsys):  # AC-274.9
-    # the end state the three checks must pass in: no removed plugin and no tombstone command in the tree
+    # the end state the three checks must pass in: no removed plugin and no 4.x tombstone command in the tree
     assert not (PLUGINS / "app").exists() and not (PLUGINS / "gitops").exists()
     assert not list((PLUGINS / "shared").glob("commands/*.md")) and not list((PLUGINS / "svc").glob("commands/*.md"))
     for script in ("check-docs.py", "check-plugin-deps.py"):

@@ -19,7 +19,7 @@ rules:
   text: 'With a database: change `AppDbContext` and generate the migration with `devbox run migrate-new <Name>`; never edit a committed migration, because deployed databases already ran it.'
   class: practice
 - id: R7
-  text: Never edit, skip or weaken them, because a bent test stops proving the spec (formatting through `devbox run lint-fix` is fine, and so is an analyzer false positive suppressed on its own line with a pragma naming the rule and a reason, such as `#pragma warning disable CA2007 // awaited by the caller`, never a file-wide or rule-less one (spec 160); `cplat spec test-diff` checks both); if one contradicts the spec or the contract, stop and report it.
+  text: Never edit, skip or weaken them, because a bent test stops proving the spec
   class: hard
   hard: acceptance-tests-fixed
   source: spec 160

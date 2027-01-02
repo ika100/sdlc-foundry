@@ -1,0 +1,2 @@
+**A full run of the cplat tests removes the record folders that killed runs left behind (#1899).** A recording run writes more than 1,000 small files to `.git/sdlc-test-deps/<name>.json.trace` and removes them at its end. A killed run never got there: 188 folders with 229,000 files had gathered in five weeks. A recording run now first removes the folders that nothing has changed for 24 hours.
+Caused by: #881

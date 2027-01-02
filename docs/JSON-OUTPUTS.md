@@ -289,6 +289,8 @@ The state of one repository's dispatcher: its loop, slots, queue, held and escal
 | `needs_you[].since` | string | no | Since when the need stands. |
 | `needs_you[].reason` | string | no | Why a person is needed. |
 | `needs_you[].command` | string | no | The command that answers it. |
+| `needs_you[].cause` | string | absent | The cause class of the stop, when one is known. |
+| `needs_you[].questions` | array | absent | The questions of the stop (`key`, `text`, `answered`), when it has any. |
 | `today` | object | no | The counts of today. |
 | `today.delivered` | integer | no | The units delivered today. |
 | `today.escalated` | integer | no | The units escalated today. |

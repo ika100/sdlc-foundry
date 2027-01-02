@@ -53,7 +53,7 @@ def test_the_resolver_finds_the_folder_of_each_graded_workflow_ac_286_2(workflow
     assert runs_bench_grade.hidden_dir(TASKS["workflows"][workflow]) == folder(workflow)
 
 
-@pytest.mark.parametrize("workflow", ["fix-rounds", "ux-plan", "test-review", "explore-stop", "spec-environments"])
+@pytest.mark.parametrize("workflow", ["fix-rounds", "ux-plan", "test-review","spec-environments"])
 def test_no_other_workflow_has_a_hidden_folder_ac_286_2(workflow):  # AC-286.2
     import runs_bench_grade
     with pytest.raises(core.PlatformError, match="has no hidden tests"):

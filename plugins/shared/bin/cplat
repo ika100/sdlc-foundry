@@ -13,6 +13,8 @@
 #   6. main, fetched into ~/.cache/sdlc-foundry (the behaviour before this launcher)
 # Fast path (spec 285): `cplat taint hook` runs on every Read, Grep and Bash call, so after the root is resolved it runs
 # the stdlib-only scripts/cplat/taint.py with python3 -I and skips uv; without python3 it takes the normal path.
+# Spec 300: `cplat stops hook` runs at session start, on each message and at its end, so it never fetches: in the `CPLAT_REF`
+# and `main` cases it exits 0, otherwise it runs the stdlib-only scripts/cplat/stopnotice.py with python3 -I (exit 0 without python3).
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 cache="${XDG_CACHE_HOME:-$HOME/.cache}"
@@ -26,10 +28,13 @@ fetch() {  # fetch <ref> <dir>: shallow checkout of <ref>, reusing <dir> when it
   git -C "$2" fetch -q --depth 1 origin "$1" && git -C "$2" checkout -q FETCH_HEAD
 }
 
-plugin_dir=$(dirname "$here")                 # …/cache/<marketplace>/shared/<version>  or  <repo>/plugins/shared
+stops_hook=0
+if [ "${1:-}" = stops ] && [ "${2:-}" = hook ]; then stops_hook=1; fi
+plugin_dir=$(dirname "$here")                # …/cache/<marketplace>/shared/<version>  or  <repo>/plugins/shared
 if [ -n "${CPLAT_PLATFORM:-}" ]; then
   root=$CPLAT_PLATFORM; source=platform
 elif [ -n "${CPLAT_REF:-}" ]; then
+  [ "$stops_hook" = 1 ] && exit 0
   root="$cache/sdlc-foundry-ref/$CPLAT_REF"; source="ref $CPLAT_REF"
   fetch "$CPLAT_REF" "$root" >&2
 elif top=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f "$top/scripts/cplat/cplat.py" ] \
@@ -43,6 +48,7 @@ else
   if [ -f "$market/scripts/cplat/cplat.py" ]; then
     root=$market; source=marketplace
   else
+    [ "$stops_hook" = 1 ] && exit 0
     root="$cache/sdlc-foundry"; source=main
     fetch main "$root" >&2
   fi
@@ -52,6 +58,10 @@ export CPLAT_LAUNCHER="$here/cplat"   # #1921: the path a person pastes into a t
 export PYTHONUNBUFFERED=1              # #335: progress shows as it happens when output goes to a file or a pipe
 if [ "${1:-}" = taint ] && [ "${2:-}" = hook ] && command -v python3 >/dev/null 2>&1; then
   exec python3 -I "$root/scripts/cplat/taint.py" hook
+fi
+if [ "$stops_hook" = 1 ]; then
+  command -v python3 >/dev/null 2>&1 || exit 0
+  exec python3 -I "$root/scripts/cplat/stopnotice.py" hook
 fi
 if [ -f "$root/scripts/uv-script.sh" ]; then   # #209: one uv environment per dependency list, not per worktree path
   exec bash "$root/scripts/uv-script.sh" "$root/scripts/cplat/cplat.py" "$@"

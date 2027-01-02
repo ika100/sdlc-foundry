@@ -38,16 +38,17 @@ def _cfg(tmp_path, text=None):
     return notify_config.load(p)
 
 
-def test_the_preset_sends_the_three_events_to_desktop_and_github(tmp_path):
+def test_the_preset_sends_idle_and_slow_to_desktop_and_github_and_a_reminder_to_the_desktop_only(tmp_path):  # AC-271.13
     cfg = _cfg(tmp_path)
-    for e in KINDS:
+    for e in ("idle", "slow"):
         assert cfg.events[e] == {"github": "instant", "slack": "off", "email": "off", "desktop": "instant"}, e
+    assert cfg.events["reminder"] == {"github": "off", "slack": "off", "email": "off", "desktop": "instant"}
 
 
-def test_a_platform_escalation_stays_desktop_only_while_its_reminder_goes_to_github(tmp_path):
+def test_a_platform_escalation_and_its_reminder_stay_desktop_only(tmp_path):  # AC-271.13
     cfg = _cfg(tmp_path)
     assert notify_config.cells_for(cfg, "escalation", "platform")["github"] == "off"
-    assert notify_config.cells_for(cfg, "reminder", "platform")["github"] == "instant"
+    assert notify_config.cells_for(cfg, "reminder", "platform")["github"] == "off"
 
 
 def test_events_of_maps_the_item_fields():
@@ -67,7 +68,7 @@ def test_a_deferred_event_in_quiet_hours_is_sent_after_the_window_and_others_sta
     path = tmp_path / "state" / "n.json"
     doc = {"needs": {"items": [_item("reminder", "r1"), _item("idle", "i1")]}}
     out = notify.process(cfg, doc, path, kinds=KINDS, defer=("reminder",))
-    assert out["r1"]["quiet"] == ["github", "desktop"] and out["r1"]["sent"] == []
+    assert out["r1"]["quiet"] == ["desktop"] and out["r1"]["sent"] == []
     assert out["i1"]["quiet"] == ["github", "desktop"]
     assert sent == []
     state = notify.load_state(path)
@@ -75,7 +76,7 @@ def test_a_deferred_event_in_quiet_hours_is_sent_after_the_window_and_others_sta
     assert all(c["ref"] == notify.HELD for c in state["events"]["i1"]["sent"].values())
     clock["t"] = dt.datetime(2026, 12, 22, 7, 1)
     out = notify.process(cfg, doc, path, kinds=KINDS, defer=("reminder",))
-    assert out["r1"]["sent"] == ["github", "desktop"]
+    assert out["r1"]["sent"] == ["desktop"]
     assert out["i1"]["sent"] == [] and out["i1"]["quiet"] == ["github", "desktop"]
 
 

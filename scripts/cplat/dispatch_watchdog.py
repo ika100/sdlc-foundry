@@ -106,8 +106,14 @@ def _ship_running(slug: str, units: list[dict]) -> int:
 
 
 def _waiting(cycle: dict) -> list[dict]:
-    queue = [dict(r) for r in cycle.get("queue") or []]
-    busy = [{**r, "kind": "ship"} for r in cycle.get("held") or [] if r.get("reason") == "ship-busy"]
+    waits = {str(r.get("item")): r["waits_for"] for r in cycle.get("waiting") or [] if r.get("waits_for")}
+
+    def with_wait(r: dict) -> dict:
+        w = waits.get(str(r.get("item")))
+        return {**r, "waits_for": w} if w and not r.get("waits_for") else dict(r)
+
+    queue = [with_wait(r) for r in cycle.get("queue") or []]
+    busy = [{**with_wait(r), "kind": "ship"} for r in cycle.get("held") or [] if r.get("reason") == "ship-busy"]
     return [*queue, *busy]
 
 

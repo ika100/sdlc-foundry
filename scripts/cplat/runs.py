@@ -28,7 +28,7 @@ error a marker skips the store for 3 minutes, in this process and the next comma
   cplat platform runs begin <kind> [--spec S] [--budget KEY=VALUE] | phase <name> | gate <acceptance|security> <passed|failed> | end --outcome O
   cplat platform runs agent <event> ...                                       agent metrics of the current run (spec 089)
   cplat platform runs usage <run_id> | --session <id> [--json]                tokens and estimated cost per run (spec 099)
-  cplat platform runs benchmark <quick-task|build|ship|explore-stop|spec-environments> [--reset-first] [--plugins DIR] fixed task on the sample repo (spec 099)
+  cplat platform runs benchmark <quick-task|build|ship|spec-environments> [--reset-first] [--plugins DIR] fixed task on the sample repo (spec 099)
   cplat platform runs compare [--trial T | --confirm T | --check-reference | --report [ID]] --model M   plain, light and full setups on graded tasks (spec 291)
   cplat platform runs journey begin|stage|wait|pr|round|show|end ...         the stages of a journey run (spec 136)
 
@@ -696,6 +696,8 @@ def _scrub(value, chain: tuple[str, ...] = ()):
             return value
         if chain in (("agents", "events", "spec"), ("replans", "spec")):
             return value
+        if chain == ("deferred_test_refusals", "proposal") and re.fullmatch(r"[A-Za-z0-9+/=]*", value):
+            return value    # spec 296: the kept proposal is base64 of zlib; redaction would cut it and no run could decode it
         return feedback.redact(value)[:MAX_TEXT]
     return value
 
@@ -752,6 +754,16 @@ def correction_followup(run_id: str | None, cid: str, status: str, reason: str) 
         return None
     return _buffer_followups([{"schema": SCHEMA, "followup": "spec-correction", "signature": f"correction:{cid}",
                                "run_id": run_id, "at": _iso(utcnow()), "id": cid, "status": status, "reason": reason}])
+
+
+def frozen_answer_followup(run_id: str | None, repo: str | None, spec: str, file: str, sha256: str, verdict: str) -> str | None:
+    """Buffer the follow-up line of a person's answer to a frozen-test question (spec 296); the report counts rejections from
+    it. A question without a run has no line. Never raises."""
+    if not run_id:
+        return None
+    return _buffer_followups([{"schema": SCHEMA, "followup": "frozen-test-answer", "signature": f"frozen-answer:{file}:{sha256}",
+                               "run_id": run_id, "at": _iso(utcnow()), "repo": repo, "spec": spec, "file": file,
+                               "sha256": sha256, "verdict": verdict}])
 
 
 def code_scanning_followup(run_id: str | None, slug: str, number: int, at: str) -> str | None:
@@ -844,6 +856,9 @@ def finish(run_id: str | None, outcome: str, *, escalation: dict | None = None, 
                 rec["escalation"] = {"reason": reason, "cause": res.cause, "cause_source": res.source}
                 if res.rule:
                     rec["escalation"]["rule"] = res.rule
+                probe, probe_at = escalation.get("probe"), escalation.get("probe_at")
+                if isinstance(probe, str) and isinstance(probe_at, str) and escalation_rules.refusal(res, reason):
+                    rec["escalation"]["probe"], rec["escalation"]["probe_at"] = probe, probe_at   # AC-297.8
                 if escalation.get("run"):    # a dispatcher unit names the escalated ship run it served (spec 167)
                     rec["escalation"]["run"] = str(escalation["run"])
                 if rec.get("parent"):        # AC-234.6: hand the escalation to the parent's active record

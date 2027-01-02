@@ -23,6 +23,10 @@ needs-info issue silent that long is proposed for closing.
 `test_globs` (#1173) is a non-empty list of glob patterns, read from the project file only: where this repo's tests live, in
 place of the shape's `test_globs` from shapes.yml (for example `[app/tests/**/*.py]` in a uv workspace). `test_globs(repo)`
 returns None when unset; `spec.test_globs_source` resolves the effective globs.
+
+`gate_capture` (spec 298) is a map `{owner, runner, docker_matrix}` read from the personal file only (it names an account; in the
+project file it is an error): the account that holds the gate sample capture repos and the self-hosted runner label.
+`gate_capture()` returns None when unset.
 """
 from __future__ import annotations
 
@@ -280,3 +284,41 @@ def test_globs(repo: Path) -> list[str] | None:
         raise PlatformError(f"{path}: test_globs must be a non-empty list of glob patterns, got '{value}'",
                             hint="for example: test_globs: [\"app/tests/**/*.py\"]")
     return [g.strip() for g in value]
+
+
+def _project_root() -> Path:
+    here = Path.cwd()
+    return next((p for p in (here, *here.parents) if (p / ".git").exists()), here)
+
+
+def gate_capture() -> dict | None:
+    """`gate_capture` (spec 298) from the personal file only: {owner, runner, docker_matrix}, or None when unset.
+
+    The key names an account, so it is an error in the project file. `docker_matrix` defaults to `[{arch: amd64, runner: <runner>}]`.
+    """
+    project = _project_root() / PROJECT_FILE
+    if project.is_file():
+        found = _yaml(project)
+        if isinstance(found, dict) and "gate_capture" in found:
+            raise PlatformError(f"{project}: gate_capture names an account: move it to the personal settings file {user_file()}")
+    path = user_file()
+    if not path.is_file():
+        return None
+    data = _yaml(path)
+    if not isinstance(data, dict) or "gate_capture" not in data:
+        return None
+    value = data["gate_capture"]
+    where = f"{path}: gate_capture"
+    if not isinstance(value, dict):
+        raise PlatformError(f"{where} must be a map with owner and runner")
+    for key in ("owner", "runner"):
+        if not isinstance(value.get(key), str) or not value[key].strip():
+            raise PlatformError(f"{where}.{key} must be a non-empty string, got '{value.get(key)}'")
+    matrix = value.get("docker_matrix")
+    if matrix is None:
+        matrix = [{"arch": "amd64", "runner": value["runner"].strip()}]
+    ok = isinstance(matrix, list) and all(
+        isinstance(m, dict) and all(isinstance(m.get(k), str) and m[k].strip() for k in ("arch", "runner")) for m in matrix)
+    if not ok:
+        raise PlatformError(f"{where}.docker_matrix must be a list of {{arch, runner}} string maps, got '{matrix}'")
+    return {"owner": value["owner"].strip(), "runner": value["runner"].strip(), "docker_matrix": matrix}
