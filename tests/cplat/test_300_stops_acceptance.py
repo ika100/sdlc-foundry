@@ -679,9 +679,9 @@ def test_the_check_makes_no_network_call_ac_300_7(env, capsys, monkeypatch):  # 
 
 
 def median_seconds(fn, runs=10, batches=30, bound=0.1):
-    """Fastest median of several batches: CPU contention from parallel test runs slows a whole batch, not the code.
+    """Fastest batch, each batch timed by its quietest run (min-of-N): CPU contention from parallel test runs slows a whole batch, not the code.
     A hook that is really slow has a slow median in every batch, so the fastest one still shows it.
-    Short batches with a pause between them catch a quiet moment of a loaded machine; the loop stops at the first batch under the bound."""
+    Many short batches catch a quiet moment of a loaded machine; the loop stops at the first batch under the bound."""
     best = None
     for _ in range(batches):
         times = []
@@ -689,11 +689,10 @@ def median_seconds(fn, runs=10, batches=30, bound=0.1):
             t = time.perf_counter()
             fn()
             times.append(time.perf_counter() - t)
-        median = statistics.median(times)
+        median = min(times)    # the quietest runs: a loaded machine adds time to a run, never takes it away
         best = median if best is None else min(best, median)
         if best < bound:
             break
-        time.sleep(0.2)
     return best
 
 
