@@ -12,6 +12,7 @@
   cplat dispatch answer <item> --answer TEXT [--question K|C<n>|<file>] the answer to a stopped unit, written into its spec or issue
   cplat dispatch pause [--drain] | resume [<item>] | slots <N> | prioritize <item> | skip <item> --reason <text>
   cplat dispatch hold <item> (--reason <text> | --clear)   a caller hold: notifies the owner, needs no policy file (spec 264)
+  cplat dispatch take <item> --session <id>      lease an open stop to one Claude session for two hours (spec 300)
 
   cplat dispatch sensor install | remove         record the plan's two usage windows from every interactive session (spec 210)
 
@@ -26,6 +27,7 @@ task (spec 210), `land-claim <claim_id>` the one it spawns to merge the pull req
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import os
 import signal
@@ -51,6 +53,7 @@ import dispatch_state as ds
 import dispatch_units as du
 import dispatch_view
 import needs as needsmod
+import stops
 import unattended
 import waits
 from core import PlatformError
@@ -485,6 +488,18 @@ def _hold(repo: Path, item: str, reason: str | None, clear: bool) -> int:
     return 0
 
 
+def _take(repo: Path, item: str, session: str) -> int:
+    """Lease the open stop of an item to a session (spec 300): reads no policy file, so it works in any repo."""
+    key = ds.parse_item(item)
+    code, lines = stops.take(stops.slug_from(repo) or ds.slug_of(repo), key, session, dt.datetime.now(dt.timezone.utc))
+    for line in lines:
+        if line.startswith("ERROR: "):
+            print(line, file=sys.stderr, flush=True)
+        else:
+            _out(line)
+    return code
+
+
 def _sensor(action: str) -> int:
     _out(dispatch_sensor.install() if action == "install" else dispatch_sensor.remove())
     return 0
@@ -569,6 +584,9 @@ def build_parser() -> argparse.ArgumentParser:
     hg = h.add_mutually_exclusive_group(required=True)
     hg.add_argument("--reason", metavar="TEXT")
     hg.add_argument("--clear", action="store_true")
+    t = verb("take", "lease the open stop of an item to one Claude session")
+    t.add_argument("item")
+    t.add_argument("--session", required=True, metavar="ID")
     verb("sensor", "install or remove the usage status line sensor", json_flag=True).add_argument(
         "action", choices=("install", "remove"))
     c = verb("claim", "hand out one ready unit as a claim document for a slot on another machine")
@@ -653,6 +671,8 @@ def _run(ns: argparse.Namespace) -> int:
         return _skip(repo, ns.item, ns.reason)
     if v == "hold":
         return _hold(repo, ns.item, ns.reason, ns.clear)
+    if v == "take":
+        return _take(repo, ns.item, ns.session)
     if v == "claim":
         return _claim(repo, ns.lease, ns.admit)
     if v == "build-claim":

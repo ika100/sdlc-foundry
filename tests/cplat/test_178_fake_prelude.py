@@ -18,6 +18,7 @@ ALLOWED = {
     "runtemp.py::_write_shims": "the run's real uv shim (spec 268), not a fake: a delay would slow every uv start of every run",
     "test_e2e_probes_323.py::test_the_lint_rejects_a_literal_double_dollar_323": "a shell file the lint reads as text, never run as a program",
     "test_e2e_probes_323.py::test_the_lint_rejects_a_double_dollar_in_a_quoted_heredoc_323": "a shell file the lint reads as text, never run as a program",
+    "test_298_capture_gh.py::test_preflight_names_the_first_missing_tool": "empty tool stubs that preflight only looks up on PATH, never runs as a fake program",
 }
 
 
