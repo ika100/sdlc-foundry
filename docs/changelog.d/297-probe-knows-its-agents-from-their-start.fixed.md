@@ -1,0 +1,2 @@
+**The subagent probe of the preflight finds the worktrees of its agents again (spec 297).** The probe read each agent's folder from its reply. Claude Code now indents that reply, and an agent started in the background replies only later, so the probe knew no folder and removed none. A dispatcher unit then stopped again with `the probe left the worktree list, the branch list changed`. The probe now takes the folders from Claude Code's own start event of each agent, also when the probe ran into its time limit.
+Caused by: #1993
