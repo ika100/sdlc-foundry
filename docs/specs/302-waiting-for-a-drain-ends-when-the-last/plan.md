@@ -10,6 +10,7 @@ tasks:
     covers: [AC-302.1, AC-302.5, AC-302.6]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t5
     title: Dispatch guide and changelog fragment
     files: [docs/dispatch.md, docs/changelog.d/302-drain-wait.added.md]
