@@ -3,6 +3,7 @@
 The file is `${XDG_CONFIG_HOME:-~/.config}/sdlc-foundry/notify.yaml`. Webhook URLs and SMTP passwords are never read from it:
 they come from the environment or the OS keychain (`secret`).
 An `escalation` of a `platform` repo goes to the desktop, not GitHub, unless the file sets that cell (`cells_for`, spec 179).
+A `reminder` never goes to GitHub, whatever the file sets (`cells_for`, spec 271, ADR-192).
 """
 from __future__ import annotations
 
@@ -28,7 +29,7 @@ TOP_KEYS = ("preset", "events", "slack", "email", "digest", "quiet_hours")
 EMAIL_KEYS = ("to", "from", "host", "port", "user", "starttls")
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 KEYCHAIN_SERVICE = "sdlc-foundry"
-GITHUB_INSTANT = ("approve", "answer", "escalation", "alert", "smoke", "review", "signal", "stuck", "hold", "idle", "slow", "reminder")
+GITHUB_INSTANT = ("approve", "answer", "escalation", "alert", "smoke", "review", "signal", "stuck", "hold", "idle", "slow")
 DESKTOP_INSTANT = ("approve", "answer", "escalation", "promote", "alert", "smoke", "review", "signal", "done-on-its-own",
                  "triage", "budget", "stuck", "hold", "idle", "slow", "reminder")
 HINT = "see docs/notifications.md"
@@ -65,6 +66,8 @@ def cells_for(cfg: Config, event: str, shape: str | None) -> dict[str, str]:
         for channel, value in PLATFORM_ESCALATION.items():
             if f"{event}.{channel}" not in cfg.explicit:
                 cells[channel] = value
+    if event == "reminder":
+        cells["github"] = "off"      # a reminder never goes to GitHub, even when the file sets it (spec 271, ADR-192)
     return cells
 
 
@@ -223,6 +226,9 @@ def doctor_checks() -> list[dict]:
         return [check(WARN, "notify.yaml", str(e), f"fix {default_path()}")]
     used = used_channels(cfg)
     out = []
+    if cfg.events["reminder"]["github"] == "instant" and "reminder.github" in cfg.explicit:
+        out.append(check(WARN, "notify.yaml", "events.reminder.github has no effect: reminders no longer go to GitHub",
+                         f"remove events.reminder.github from {default_path()}"))
     if "slack" in used:
         if not cfg.slack_channels:
             out.append(check(WARN, "notify:slack", "slack is in use but notify.yaml lists no slack.channels",
