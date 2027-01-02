@@ -186,6 +186,9 @@ def _status_docs(tmp_path: Path, mp) -> list[dict]:
     import waits
     with waits.running("cplat ship wait", cwd=ds.worktree_path(SLUG, "spec-007")):    # a recorded wait: `slots.units[].wait`
         docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=8, budget={"mode": "plan"})))    # free slots: `idle`
+    ds.pause(SLUG, drain=True)                                # a drain that is over: `drained_since`
+    ds.update(SLUG, lambda st: st["drain"].update(written="2026-11-10T11:00:00Z"))
+    docs.append(dispatch_view.status_doc(repo, SLUG, _policy(repo, slots=3, budget={"mode": "plan"})))
     return docs
 
 

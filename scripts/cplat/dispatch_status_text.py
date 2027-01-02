@@ -13,6 +13,7 @@ import re
 import shutil
 import sys
 
+import dispatch_drain
 import dispatch_platform
 import dispatch_waiting
 import host_load
@@ -180,6 +181,8 @@ def render(doc: dict, *, all_items: bool = False, width: int | None = None) -> s
     head = f"dispatcher: {'running (pid ' + str(loop['pid']) + ')' if loop['running'] else 'not running'}"
     if doc["paused"]:
         head += f"  [{doc['paused']}]"
+    if doc.get("drained_since"):
+        head += f"  drained since {dispatch_drain.when(doc['drained_since'])}"
     hold = doc.get("release_hold")
     lines = [head, *([_hold_line(hold)] if hold else []), *_budget_lines(doc, notes=False)]
     lines += [_starts(doc["starts"]), _slots_line(doc["slots"])]

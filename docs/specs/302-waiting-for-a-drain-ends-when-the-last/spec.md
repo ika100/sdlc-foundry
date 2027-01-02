@@ -1,7 +1,7 @@
 ---
 spec_id: 302-waiting-for-a-drain-ends-when-the-last
 title: Waiting for a drain ends when the last unit has ended
-status: approved
+status: done
 priority: P1
 shape: platform
 tracks: [1762]
@@ -71,3 +71,6 @@ None.
 - 2027-01-01 created
 - 2027-01-01 priority P1 given by you
 - 2027-01-01 approved
+- 2027-01-02 building
+- 2027-01-02 done
+- 2027-01-02 correction C1 approved by the user: tests/cplat/test_302_drain_wait.py (sha256 c89fff8f89cef97a18c9996eab2002b082068f5e4e4d64b4646e88bd7cfb59f7)

@@ -22,8 +22,8 @@ import notify
 import notify_config
 from core import PlatformError
 
-KINDS = ("approve", "answer", "escalation", "triage", "budget", "stuck", "hold", "idle", "slow", "reminder")
-SYSTEM_KINDS = ("budget", "stuck", "hold", "idle", "slow", "reminder")        # the kinds left to the dispatcher when the repo belongs to a system
+KINDS = ("approve", "answer", "escalation", "triage", "budget", "stuck", "hold", "idle", "slow", "reminder", "drained")
+SYSTEM_KINDS = ("budget", "stuck", "hold", "idle", "slow", "reminder", "drained")        # the kinds left to the dispatcher when the repo belongs to a system
 APP_FILE = ".platform-app.yml"
 NEEDS_DECISION = "needs-decision"
 
@@ -104,7 +104,9 @@ def notify_path(slug: str) -> Path:
 
 def notify_pass(repo: Path, slug: str, doc: dict | None = None, *, policy=None) -> None:
     """Instant notifications for the new items of `doc` (the inbox; read when None), the reminders of open escalation and stuck
-    needs, quiet hours kept (idle, slow and reminder are delayed, the rest held), and the daily digest."""
+    needs, the notice of a drain that is over, quiet hours kept (idle, slow, reminder and drained are delayed, the rest held),
+    and the daily digest."""
+    import dispatch_drain
     import dispatch_policy
     import dispatch_watchdog
     cfg = notify_config.load()
@@ -117,9 +119,10 @@ def notify_pass(repo: Path, slug: str, doc: dict | None = None, *, policy=None) 
     kinds = notify_kinds(repo)
     path = notify_path(slug)
     due = dispatch_watchdog.reminders(slug, doc, kinds, dispatch_watchdog.settings(policy), cfg, notify.load_state(path) or {}, ds.now())
-    full = {**doc, "items": [*(doc.get("items") or []), *due]}
+    drained = dispatch_drain.notice_item(slug)
+    full = {**doc, "items": [*(doc.get("items") or []), *due, *([drained] if drained else [])]}
     notify.process(cfg, {"needs": full}, path, kinds=kinds, digest=functools.partial(digest, slug),
-                   defer=("idle", "slow", "reminder"))
+                   defer=("idle", "slow", "reminder", "drained"))
 
 
 def notify_hold(repo: Path, slug: str, key: str) -> dict:

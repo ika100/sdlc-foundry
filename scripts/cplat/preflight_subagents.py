@@ -152,6 +152,7 @@ def check(repo: Path, command: str, specs: list[str], agents: list[Agent], run: 
     sid = str(uuid.uuid4())
     answer: cache.Record | None = None
     left: list[str] = []
+    ran_in: list[str] = []
     old = None
     try:
         try:
@@ -162,8 +163,9 @@ def check(repo: Path, command: str, specs: list[str], agents: list[Agent], run: 
             outcome = session.run(session.argv(list(session_argv), session.prompt(probes, model), model, sid), repo,
                                   core.repo_env() | dict(getattr(run, "session_env", {}) or {}))
             v = session.verdict(outcome, probes)
+            ran_in = list(v.worktrees.values())
         finally:
-            snapshot.clean_up(repo, before)
+            snapshot.clean_up(repo, before, ran_in)
             left = snapshot.differences(repo, before)
         duration = time.monotonic() - t0
         state, failure, refusals = v.state, None, []

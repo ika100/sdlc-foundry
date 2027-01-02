@@ -170,7 +170,7 @@ def events_of(doc: dict, kinds: tuple[str, ...] = NOTIFIER_KINDS) -> dict[str, d
                              "text": it.get("reason") or "", "repo": obj.get("repo") or it.get("cwd_repo"), "number": None,
                              "prod": False, "spec": what, "stage": it.get("stage") or "", "since": it.get("since") or ""}
             continue
-        if it["kind"] in ("idle", "slow", "reminder"):
+        if it["kind"] in ("idle", "slow", "reminder", "drained"):
             text = it.get("detail") or it.get("reason") or ""
             if it["kind"] == "reminder" and it.get("command"):
                 text = f"{text}\n{it['command']}"

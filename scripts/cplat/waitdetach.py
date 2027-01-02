@@ -34,7 +34,7 @@ FRONT_SECONDS = 540.0   # #1516: the caller leaves before Claude Code's 10-minut
 pause = time.sleep      # seam: tests replace it
 LEFT = "left"           # `<id>.left`: the caller left while the child ran; the next call with the same argv gets its result
 
-# argv after `cplat`, prefix match; `system ship next` only with `--wait` (see `wanted`)
+# argv after `cplat`, prefix match; `system ship next` and `dispatch pause` only with `--wait` (see `_matches`)
 WAIT_COMMANDS: tuple[tuple[str, ...], ...] = (
     ("pr", "wait"), ("component", "ship", "land"), ("component", "ship", "pr"), ("component", "ship", "deploy"),  # #1347
     ("component", "ship", "wait"), ("system", "wait"), ("cluster", "wait"),
@@ -44,6 +44,7 @@ WAIT_COMMANDS: tuple[tuple[str, ...], ...] = (
     ("quiet", "test-fast"),   # #1414: the platform's full run outlasts one foreground command; a hung test still stops it
 )
 _NEXT = ("system", "ship", "next")
+_PAUSE = ("dispatch", "pause")   # spec 302: only `cplat dispatch pause --drain --wait` is a wait
 _EVENTS = ("events",)   # spec 282: only `cplat events --follow` is a wait (ADR-115)
 
 
@@ -91,6 +92,8 @@ def _matches(argv: list[str]) -> tuple[str, ...] | None:
             return prefix
     if tuple(argv[:3]) == _NEXT and "--wait" in argv:
         return _NEXT
+    if tuple(argv[:2]) == _PAUSE and "--wait" in argv:
+        return _PAUSE
     if tuple(argv[:1]) == _EVENTS and "--follow" in argv:
         return _EVENTS
     return None

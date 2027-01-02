@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -22,6 +23,7 @@ from pathlib import Path
 import dispatch_activity
 import dispatch_budget
 import dispatch_claims
+import dispatch_drain
 import dispatch_gate
 import dispatch_hold
 import dispatch_pace
@@ -341,8 +343,9 @@ def status_doc(repo: Path | str, slug: str, policy, gate: dispatch_gate.Gate | N
     free = slots_doc(slug, policy, st, repo, g)["free"]
     escalated = _escalated_today(slug, repo)
     running = ds.loop_alive(slug)
+    drain = dispatch_drain.current(slug, st)
     return {"schema": SCHEMA, "repo": slug, "loop": {"running": running, "pid": ds.loop_pid(slug) if running else None},
-            "paused": st["steering"].get("paused"), "slots": slots,
+            "paused": st["steering"].get("paused"), "drained_since": drain.over_at if drain else None, "slots": slots,
             "queue": [dict(q) for q in cycle.get("queue") or []], "held": held,
             "escalated": escalated, "tokens": tokens_doc(slug, policy, st), "last_cycle": cycle.get("at"),
             "watchdog": _watchdog_rows(st),
@@ -605,38 +608,84 @@ def _event_line(e: dict) -> str:
     return f"ESCALATED: {e.get('unit')} {e.get('item')}: {reason}"
 
 
-def check(slug: str, timeout: float | None = None) -> tuple[int | None, list[str]]:
-    """One look at the state: (code, lines) when `wait` is done, (None, []) while it goes on. `timeout` is None until it ran out."""
+GONE_LINE = "GONE: no dispatcher process runs (cplat dispatch start)"
+GONE_AFTER = 60.0       # seconds without a loop during a drain that is not over (spec 302)
+NO_LOOP_LINE = "no dispatcher loop runs for this repo (cplat dispatch start)"
+
+
+def open_lines(slug: str) -> tuple[int, list[str]]:
+    """(count, lines) of the units that run: `  <unit> <item> <phase> since HH:MM` per local unit, `  remote ... lease until HH:MM` per building claim."""
+    running = _running(slug)
+    remote = [r for r in remote_rows(slug) if r["phase"] == "building"]
+    lines = [f"  {u['unit']} {u['item']} {_phase(u)} since {_hhmm(u.get('started_at'))}" for u in running]
+    lines += [f"  remote {r['claim_id']} {r['item']} lease until {_lease_hhmm(r['lease_expires_at'])}" for r in remote]
+    return len(running) + len(remote), lines
+
+
+def _settle(repo: Path | str | None, slug: str) -> None:
+    """Write the `drained` event of a drain that is over (spec 302); a failure goes to stderr, never up."""
+    if repo is None:
+        return
+    try:
+        dispatch_drain.settle(repo, slug)
+    except Exception as e:  # noqa: BLE001  (a wait must not end on a failed settle)
+        print(f"cplat: could not settle the drain: {e}", file=sys.stderr)
+
+
+def _drain_gone(slug: str) -> bool:
+    """A current drain that is not over while no loop holds the lock: the time the 60 s of the wait count."""
+    drain = dispatch_drain.current(slug)
+    return drain is not None and not drain.over_at and not ds.loop_alive(slug)
+
+
+def check(slug: str, timeout: float | None = None, *, repo: Path | str | None = None,
+          gone_for: float = 0.0) -> tuple[int | None, list[str]]:
+    """One look at the state: (code, lines) when `wait` is done, (None, []) while it goes on. `timeout` is None until it ran out.
+    With a `repo` the look settles a drain first; `gone_for` is how long no loop held the lock during a drain that is not over."""
+    _settle(repo, slug)
     events = ds.events_unseen(slug, WAIT_EVENTS)
     if events:
         for e in events:
             ds.mark_seen(slug, e["seq"])
         return 1, [_event_line(e) for e in events]
+    st = ds.load(slug)
+    drain = dispatch_drain.current(slug, st)
+    ended = [e.line for e in dispatch_drain.ended(slug, drain.since, st)] if drain else []
+    alone = [] if ds.loop_alive(slug) else [NO_LOOP_LINE]
+    if drain and drain.over_at:
+        return 0, [f"IDLE: no unit runs, drained since {dispatch_drain.when(drain.over_at)}", *ended, *alone]
     running = _running(slug)
     remote = [r for r in remote_rows(slug) if r["phase"] == "building"]
-    queued = (ds.load(slug).get("last_cycle") or {}).get("queue") or []
-    alone = [] if ds.loop_alive(slug) else ["no dispatcher loop runs for this repo (cplat dispatch start)"]
+    queued = (st.get("last_cycle") or {}).get("queue") or []
     if not running and not remote and not queued:
         return 0, ["IDLE: no unit runs and nothing ready is queued", *alone]
+    if drain and gone_for >= GONE_AFTER:
+        return 3, [GONE_LINE, *open_lines(slug)[1], *ended]
     if timeout is None:
         return None, []
-    lines = [f"TIMEOUT: {len(running) + len(remote)} unit(s) running after {timeout:g}s"]
-    lines += [f"  {u['unit']} {u['item']} {_phase(u)} since {_hhmm(u.get('started_at'))}" for u in running]
-    lines += [f"  remote {r['claim_id']} {r['item']} lease until {_lease_hhmm(r['lease_expires_at'])}" for r in remote]
-    return 2, [*lines, *alone]
+    count, lines = open_lines(slug)
+    return 2, [f"TIMEOUT: {count} unit(s) running after {timeout:g}s", *lines, *alone]
 
 
-def wait_result(slug: str, timeout: float = 540, *, sleep: Callable[[float], None] = time.sleep,
+def wait_result(slug: str, timeout: float = 540, *, repo: Path | str | None = None, sleep: Callable[[float], None] = time.sleep,
                 clock: Callable[[], float] = time.monotonic) -> tuple[int, list[str]]:
-    """Wait for an unseen escalated/red event (exit 1), for nothing left to do (exit 0) or for `timeout` seconds (exit 2)."""
+    """Wait for an unseen escalated/red event (exit 1), for nothing left to do or a drain that is over (exit 0), for `timeout`
+    seconds (exit 2) or, with a `repo`, for 60 seconds without a dispatcher during a drain (exit 3)."""
     deadline = clock() + timeout
+    gone_since: float | None = None
     while True:
-        code, lines = check(slug)
+        _settle(repo, slug)
+        if _drain_gone(slug):
+            gone_since = clock() if gone_since is None else gone_since
+        else:
+            gone_since = None
+        gone_for = 0.0 if gone_since is None else clock() - gone_since
+        code, lines = check(slug, repo=repo, gone_for=gone_for)
         if code is not None:
             return code, lines
         left = deadline - clock()
         if left <= 0:
-            code, lines = check(slug, timeout)
+            code, lines = check(slug, timeout, repo=repo, gone_for=gone_for)
             return code if code is not None else 2, lines
         sleep(min(POLL, left))
 

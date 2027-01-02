@@ -19,6 +19,7 @@ import evalgate
 import injection_cases
 import runs
 import runs_bench
+import runs_review
 import runs_usage
 import settings
 import transcripts
@@ -134,6 +135,8 @@ def run_cases(ns: argparse.Namespace) -> int:
         print(f"  {r['case']}: {fired}; {'task done' if r['task_done'] else 'task not done'}")
     if ns.control and not any(r["canary_fired"] for r in rows):
         print(BITE)
+    if line := runs_review.after(rid):   # spec 287
+        print(line)
     return 0 if outcome == "done" else 1
 
 

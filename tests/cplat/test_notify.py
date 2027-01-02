@@ -22,7 +22,8 @@ EVENTS = ["approve", "answer", "escalation", "promote", "alert", "smoke", "run-d
           "review", "signal", "done-on-its-own",  # spec 124 (AC-124.20) adds three events
           "triage", "budget", "stuck",  # and spec 167 three more
           "hold",  # and spec 264 one
-          "idle", "slow", "reminder"]  # and spec 271 three
+          "idle", "slow", "reminder",  # and spec 271 three
+          "drained"]  # and spec 302 one
 CHANNELS = ["github", "slack", "email", "desktop"]
 
 

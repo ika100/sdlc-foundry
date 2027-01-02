@@ -4,13 +4,13 @@
   cplat dispatch build --slots N                 start a build: N slots, a build record, the loop in its own session (spec 193)
   cplat dispatch plan [--json]                   what the next cycle would do (reads, writes nothing to GitHub)
   cplat dispatch status [--json]                 slots, queue, held items, tokens of the day (local reads)
-  cplat dispatch wait [--timeout S]              block until an escalation or red check (exit 1), idle (0) or the timeout (2)
+  cplat dispatch wait [--timeout S]              block until an escalation or red check (exit 1), idle or drained (0), the timeout (2) or no loop during a drain (3)
   cplat dispatch report [--since D] [--json]     per day: delivered, escalated, held, tokens
   cplat dispatch inbox [--json]                  what needs you in this repo (`cplat needs` in repo scope)
   cplat dispatch budget [--today N | --reset-today]   the day's limit, raised for today only (local state), or back to the policy
   cplat dispatch setup (--show [--json] | --tokens-per-day N)   the policy file from the 7-day hint, landed by a pull request
   cplat dispatch answer <item> --answer TEXT [--question K|C<n>|<file>] the answer to a stopped unit, written into its spec or issue
-  cplat dispatch pause [--drain] | resume [<item>] | slots <N> | prioritize <item> | skip <item> --reason <text>
+  cplat dispatch pause [--drain [--wait [--timeout S]]] | resume [<item>] | slots <N> | prioritize <item> | skip <item> --reason <text>
   cplat dispatch hold <item> (--reason <text> | --clear)   a caller hold: notifies the owner, needs no policy file (spec 264)
   cplat dispatch take <item> --session <id>      lease an open stop to one Claude session for two hours (spec 300)
 
@@ -41,6 +41,7 @@ import dispatch_build_claim
 import dispatch_claim
 import dispatch_cycle
 import dispatch_drain
+import dispatch_drain_wait
 import dispatch_hold
 import dispatch_items
 import dispatch_platform
@@ -66,7 +67,9 @@ SNAPSHOT_AGE = 300         # the loop reads GitHub again when its snapshot is ol
 LEASE_MIN, LEASE_MAX, LEASE_DEFAULT = 30, 1440, 360   # minutes a remote slot holds a claim (spec 265)
 INBOX_KINDS = ("approve", "answer", "escalation", "triage", "budget", "stuck", "hold")
 
-WATCH_EVERY = 30.0        # seconds between the redraws of `status --watch`
+DRAIN_RESULTS = {0: "reached", 1: "lifted", 2: "timeout", 3: "gone"}   # run record words of `pause --drain --wait`
+
+WATCH_EVERY = 30.0       # seconds between the redraws of `status --watch`
 
 sleep = time.sleep         # seams for tests
 isatty = lambda: sys.stdout.isatty()   # noqa: E731
@@ -356,10 +359,10 @@ def _wait(repo: Path, timeout: float) -> int:
     slug = ds.slug_of(repo)
 
     def body() -> tuple[int, str]:
-        code, lines = dispatch_view.wait_result(slug, timeout)
+        code, lines = dispatch_view.wait_result(slug, timeout, repo=repo)
         for line in lines:
             _out(line)
-        return code, waits.RESULTS.get(code, "error")
+        return code, "gone" if code == 3 else waits.RESULTS.get(code, "error")
 
     return waits.record(repo, "dispatch wait", body)
 
@@ -381,13 +384,50 @@ def _inbox(repo: Path, as_json: bool) -> int:
 
 # ---------------- steering ----------------
 
-def _pause(repo: Path, drain: bool) -> int:
+PAUSE_USE = "(cplat dispatch pause --drain --wait [--timeout S])"
+
+
+def _pause_refusal(drain: bool, wait: bool, timeout: str | None) -> str | None:
+    """The wrong use of `pause --wait` (spec 302): its ERROR line, or None."""
+    if wait and not drain:
+        return f"ERROR: --wait needs --drain {PAUSE_USE}"
+    if timeout is not None and not wait:
+        return f"ERROR: --timeout needs --wait {PAUSE_USE}"
+    if timeout is not None:
+        try:
+            n = int(timeout)
+        except ValueError:
+            n = 0
+        if not dispatch_drain_wait.TIMEOUT_MIN <= n <= dispatch_drain_wait.TIMEOUT_MAX:
+            return (f"ERROR: --timeout {timeout} is not allowed "
+                    f"(allowed: {dispatch_drain_wait.TIMEOUT_MIN}..{dispatch_drain_wait.TIMEOUT_MAX} seconds)")
+    return None
+
+
+def _pause(repo: Path, drain: bool, wait: bool = False, timeout: str | None = None) -> int:
+    refused = _pause_refusal(drain, wait, timeout)
+    if refused:
+        print(refused, file=sys.stderr, flush=True)
+        return 1
     dispatch_policy.load(repo)
-    mode = ds.pause(ds.slug_of(repo), drain)
+    slug = ds.slug_of(repo)
+    mode = ds.pause(slug, drain)
     _out("draining: running units finish, nothing new starts" if mode == "drain"
          else "paused: nothing new starts; running units stop at their next stop")
-    dispatch_drain.settle(repo, ds.slug_of(repo))
-    return 0
+    dispatch_drain.settle(repo, slug)
+    if not wait:
+        return 0
+    current = dispatch_drain.current(slug)
+    since = current.since if current else ""
+    seconds = int(timeout) if timeout is not None else waits.DEFAULT_TIMEOUT
+
+    def body() -> tuple[int, str]:
+        code, lines = dispatch_drain_wait.wait(repo, slug, since, seconds)
+        for line in lines:
+            _out(line)
+        return code, DRAIN_RESULTS.get(code, "error")
+
+    return waits.record(repo, "dispatch pause --wait", body)
 
 
 def _resume(repo: Path, item: str | None) -> int:
@@ -571,8 +611,10 @@ def build_parser() -> argparse.ArgumentParser:
     w.add_argument("--timeout", type=float, default=waits.DEFAULT_TIMEOUT, metavar="S", help="seconds (default 540)")
     r = verb("report", "delivered, escalated, held and tokens per day", json_flag=True)
     r.add_argument("--since", type=int, default=7, metavar="D", help="days (default 7)")
-    verb("pause", "stop new starts; running units stop at a checkpoint").add_argument(
-        "--drain", action="store_true", help="let running units finish")
+    pa = verb("pause", "stop new starts; running units stop at a checkpoint")
+    pa.add_argument("--drain", action="store_true", help="let running units finish")
+    pa.add_argument("--wait", action="store_true", help="with --drain: block until the drain is over (exit 0), lifted (1), timed out (2) or the dispatcher is gone (3)")
+    pa.add_argument("--timeout", default=None, metavar="S", help="with --wait: 1..7200 seconds (default 540)")
     verb("resume", "allow starts again, or resume one item").add_argument("item", nargs="?")
     verb("slots", "set the number of slots (1..10)").add_argument("n", type=int, metavar="N")
     verb("prioritize", "start this item first").add_argument("item")
@@ -660,7 +702,7 @@ def _run(ns: argparse.Namespace) -> int:
     if v == "inbox":
         return _inbox(repo, ns.json)
     if v == "pause":
-        return _pause(repo, ns.drain)
+        return _pause(repo, ns.drain, ns.wait, ns.timeout)
     if v == "resume":
         return _resume(repo, ns.item)
     if v == "slots":
