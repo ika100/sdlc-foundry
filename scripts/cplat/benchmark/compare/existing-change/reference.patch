@@ -1,0 +1,279 @@
+diff --git a/README.md b/README.md
+index 8dc7e8f..c74678e 100644
+--- a/README.md
++++ b/README.md
+@@ -1150,6 +1150,15 @@ upip.install("micropython-foobar")
+ 
+ Further information on micropython-packaging can be found here: <https://docs.micropython.org/en/latest/reference/packages.html>
+ 
++### Wheel Metadata
++
++For every wheel with a readable **METADATA** file, **pypiserver** serves that file at
++the wheel's own address plus **.metadata**
++([PEP 658](https://peps.python.org/pep-0658/)), so that clients can resolve
++dependencies without downloading the wheel. The link on the **/simple/** page announces
++it with the attributes **data-core-metadata** and **data-dist-info-metadata**. Their value
++is the file's hash (see **--hash-algo**), or **true** when hashing is disabled.
++
+ ### Custom Health Check Endpoint
+ 
+ **pypiserver** provides a default health endpoint at **/health**. It always returns
+diff --git a/pypiserver/_app.py b/pypiserver/_app.py
+index ec5c1f4..143d04d 100644
+--- a/pypiserver/_app.py
++++ b/pypiserver/_app.py
+@@ -19,6 +19,7 @@ from . import __version__
+ from .bottle_wrapper import (
+     Bottle,
+     HTTPError,
++    HTTPResponse,
+     redirect,
+     request,
+     response,
+@@ -319,6 +320,7 @@ def simple(project):
+         (
+             os.path.basename(pkg.relfn),
+             urljoin(current_uri, f"../../packages/{pkg.fname_and_hash}"),
++            config.backend.core_metadata_digest(pkg),
+         )
+         for pkg in packages
+     )
+@@ -332,8 +334,12 @@ def simple(project):
+     </head>
+     <body>
+         <h1>Links for {{project}}</h1>
+-        % for file, href in links:
++        % for file, href, metadata in links:
++            % if metadata is None:
+             <a href="{{href}}">{{file}}</a><br>
++            % else:
++            <a href="{{href}}" data-core-metadata="{{metadata}}" data-dist-info-metadata="{{metadata}}">{{file}}</a><br>
++            % end
+         % end
+     </body>
+ </html>
+@@ -372,6 +378,29 @@ def list_packages():
+     return template(tmpl, links=links)
+ 
+ 
++def set_cache_control(response):
++    if config.cache_control:
++        response.set_header(
++            "Cache-Control", f"public, max-age={config.cache_control}"
++        )
++
++
++def wheel_metadata(filename):
++    """Respond with the METADATA of the wheel at `<filename>.metadata`"""
++    wheel = filename[: -len(".metadata")]
++    for x in config.backend.get_all_packages():
++        if x.relfn_unix == wheel:
++            content = config.backend.core_metadata(x)
++            if content is None:
++                break
++            response = HTTPResponse(
++                content, content_type="text/plain; charset=utf-8"
++            )
++            set_cache_control(response)
++            return response
++    return None
++
++
+ @app.route("/packages/:filename#.*#")
+ @auth("download")
+ def server_static(filename):
+@@ -384,10 +413,12 @@ def server_static(filename):
+                 root=x.root,
+                 mimetype=mimetypes.guess_type(filename)[0],
+             )
+-            if config.cache_control:
+-                response.set_header(
+-                    "Cache-Control", f"public, max-age={config.cache_control}"
+-                )
++            set_cache_control(response)
++            return response
++
++    if filename.endswith(".whl.metadata"):
++        response = wheel_metadata(filename)
++        if response is not None:
+             return response
+ 
+     return HTTPError(404, f"Not Found ({filename} does not exist)\n\n")
+diff --git a/pypiserver/backend.py b/pypiserver/backend.py
+index ea1311f..5183040 100644
+--- a/pypiserver/backend.py
++++ b/pypiserver/backend.py
+@@ -5,6 +5,9 @@ import itertools
+ import logging
+ import os
+ import typing as t
++import zipfile
++import zlib
++from lzma import LZMAError
+ from pathlib import Path
+ 
+ from .cache import ENABLE_CACHING, CacheManager
+@@ -50,6 +53,14 @@ class IBackend(abc.ABC):
+     def digest(self, pkg: PkgFile) -> t.Optional[str]:
+         pass
+ 
++    @abc.abstractmethod
++    def core_metadata(self, pkg: PkgFile) -> t.Optional[bytes]:
++        pass
++
++    @abc.abstractmethod
++    def core_metadata_digest(self, pkg: PkgFile) -> t.Optional[str]:
++        pass
++
+     @abc.abstractmethod
+     def package_count(self) -> int:
+         pass
+@@ -99,6 +110,27 @@ class Backend(IBackend, abc.ABC):
+             return None
+         return digest_file(pkg.fn, self.hash_algo)
+ 
++    def core_metadata(self, pkg: PkgFile) -> t.Optional[bytes]:
++        """Return the content of a wheel's own METADATA file, or None when
++        the package is not a wheel or has no readable METADATA.
++        """
++        if pkg.fn is None or not pkg.fn.endswith(".whl"):
++            return None
++        return read_wheel_metadata(pkg.fn, pkg.pkgname_norm)
++
++    def core_metadata_digest(self, pkg: PkgFile) -> t.Optional[str]:
++        """Return the value of the PEP 658 link attribute: the digest of the
++        METADATA file, "true" when hashing is disabled, or None when there is
++        no METADATA to serve.
++        """
++        content = self.core_metadata(pkg)
++        if content is None:
++            return None
++        if self.hash_algo is None:
++            return "true"
++        digest = hashlib.new(self.hash_algo, content).hexdigest()
++        return f"{self.hash_algo}={digest}"
++
+     def package_count(self) -> int:
+         """Return a count of all available packages. When implementing a Backend
+         class, either use this method as is, or override it with a more
+@@ -266,6 +298,41 @@ def digest_file(file_path: PathLike, hash_algo: str) -> str:
+     return f"{hash_algo}={digester.hexdigest()}"
+ 
+ 
++def read_wheel_metadata(
++    file_path: PathLike, project_norm: str
++) -> t.Optional[bytes]:
++    """Read the METADATA file of the wheel at `file_path`.
++
++    Only the top-level `.dist-info` directory of the project itself counts; a
++    wheel may also contain those of vendored projects. The directory's name is
++    compared in its normalized form, because build tools spell it differently.
++
++    :param project_norm: the normalized name of the wheel's project
++    :return: the file's content, or None if there is none or it is unreadable
++    """
++    try:
++        with zipfile.ZipFile(file_path) as wheel:
++            for entry in wheel.namelist():
++                directory, _, filename = entry.partition("/")
++                if filename != "METADATA" or not directory.endswith(
++                    ".dist-info"
++                ):
++                    continue
++                name = directory[: -len(".dist-info")].rsplit("-", 1)[0]
++                if normalize_pkgname(name) == project_norm:
++                    return wheel.read(entry)
++    except (
++        OSError,
++        EOFError,
++        LZMAError,
++        RuntimeError,  # encrypted, or an unsupported compression method
++        zipfile.BadZipFile,
++        zlib.error,
++    ) as ex:
++        log.warning("Cannot read the metadata of %s: %s", file_path, ex)
++    return None
++
++
+ def get_file_backend(config: "Configuration") -> Backend:
+     if ENABLE_CACHING:
+         return CachingFileBackend(config)
+@@ -322,3 +389,9 @@ class BackendProxy(IBackend):
+ 
+     def digest(self, pkg: PkgFile) -> t.Optional[str]:
+         return self.backend.digest(pkg)
++
++    def core_metadata(self, pkg: PkgFile) -> t.Optional[bytes]:
++        return self.backend.core_metadata(pkg)
++
++    def core_metadata_digest(self, pkg: PkgFile) -> t.Optional[str]:
++        return self.backend.core_metadata_digest(pkg)
+diff --git a/tests/test_app.py b/tests/test_app.py
+index 0341d18..b3816b6 100644
+--- a/tests/test_app.py
++++ b/tests/test_app.py
+@@ -1,9 +1,11 @@
+ #! /usr/bin/env py.test
+ 
+ # Builtin imports
++import hashlib
+ import os
+ import pathlib
+ import xmlrpc.client as xmlrpclib
++import zipfile
+ from html import unescape
+ from urllib.parse import urlparse
+ 
+@@ -527,6 +529,52 @@ def test_json_info_normalized_name_redirect(testapp, package, normalized):
+     assert resp.location.endswith("/{0}/json".format(normalized))
+ 
+ 
++def write_wheel(root, filename, *entries):
++    with zipfile.ZipFile(root.join(filename).strpath, "w") as wheel:
++        for name, content in entries:
++            wheel.writestr(name, content)
++
++
++def test_wheel_metadata_is_announced_and_served(root, testapp):
++    content = b"Metadata-Version: 2.1\nName: Foo.Bar\nVersion: 1.0\n"
++    write_wheel(
++        root,
++        "foo_bar-1.0-1-py3-none-any.whl",
++        ("other-2.0.dist-info/METADATA", b"other"),
++        ("foo_bar/_vendor/foo_bar-1.0.dist-info/METADATA", b"vendored"),
++        ("Foo.Bar-1.0.dist-info/METADATA", content),
++    )
++    link = testapp.get("/simple/foo-bar/").html("a")[0]
++    digest = f"sha256={hashlib.sha256(content).hexdigest()}"
++    assert link["data-core-metadata"] == digest
++    assert link["data-dist-info-metadata"] == digest
++    resp = testapp.get("/packages/foo_bar-1.0-1-py3-none-any.whl.metadata")
++    assert resp.body == content
++    assert "metadata" not in testapp.get("/packages/")
++
++
++def test_wheel_metadata_without_hash(root):
++    from pypiserver import app
++
++    write_wheel(
++        root, "foo-1.0-py3-none-any.whl", ("foo-1.0.dist-info/METADATA", b"x")
++    )
++    testapp = webtest.TestApp(app(root=root.strpath, hash_algo=None))
++    link = testapp.get("/simple/foo/").html("a")[0]
++    assert link["data-core-metadata"] == "true"
++
++
++def test_no_metadata_for_other_files(root, testapp):
++    root.join("foo-1.0-py3-none-any.whl").write("not a zip file")
++    root.join("foo-1.0.tar.gz").write("")
++    write_wheel(root, "foo-1.1-py3-none-any.whl", ("foo/__init__.py", b""))
++    links = testapp.get("/simple/foo/").html("a")
++    assert len(links) == 3
++    for link in links:
++        assert set(link.attrs) == {"href"}
++        testapp.get(f"/packages/{link.text}.metadata", status=404)
++
++
+ def test_no_cache_control_set(root, testapp):
+     assert not testapp.app._pypiserver_config.cache_control
+     root.join("foo_bar-1.0.tar.gz").write("")

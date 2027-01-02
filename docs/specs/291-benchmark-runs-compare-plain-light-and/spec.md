@@ -1,7 +1,7 @@
 ---
 spec_id: 291-benchmark-runs-compare-plain-light-and
 title: Benchmark runs compare plain, light and full setups
-status: approved
+status: done
 priority: P1
 shape: platform
 docs: needed
@@ -97,6 +97,7 @@ What the `due-dates` statement asks for, and its hidden tests check, each point 
 - **A28** The word list is fixed and a hit stops the command, also when the word comes from a folder the person chose, because a warning is easily missed and another folder costs nothing (other option: warn and continue; affects AC-291.13).
 - **A29** In the task statement only `bench` and `benchmark` are refused, because a feature may need words such as "full", "plain", "trial" or "comparison"; the person who confirms a trial reads the statement anyway (other option: check nothing in the statement; affects AC-291.13).
 - **A30** A variable that only benchmark runs set counts as added by the comparison, so its name is checked too; variables the foundry sets in normal work keep their names (other option: check values only, which leaves `CPLAT_BENCHMARK` visible; affects AC-291.13).
+- Decided by the user (2026-12-30, stop of spec-291.1): task t9: the coder agent was denied every Bash call (scratch dir outside the repo, git clone of pypiserver), so nothing was built; allow clone/mkdir in a scratch dir and network to github.com, then rerun the unit Answer: "t9 is built, tested and committed on the branch (a152c4ec): reference checks pass on the original and the adopted revision, 72 tests passed. No permission was widened. Go on with the open tasks."
 
 ## Notes for the architect
 
@@ -125,3 +126,9 @@ What the `due-dates` statement asks for, and its hidden tests check, each point 
 - 2026-12-29 draft: amend: sessions under test see no sign of the comparison
 - 2026-12-29 names and texts the comparison adds are neutral and checked before the first session; the private copy of `todo-api` starts from one new commit without the older history: AC-291.13 added, AC-291.6 and the text on the candidate tasks clarified, one non-goal and A27 to A30 added, notes for the architect changed
 - 2026-12-29 approved
+- 2026-12-30 answer to the stop of spec-291.1 approved by the user: "t9 is built, tested and committed on the branch (a152c4ec): reference checks pass on the original and the adopted revision, 72 tests passed. No permission was widened. Go on with the open tasks."
+- 2027-01-02 building
+- 2027-01-02 done
+- 2027-01-02 back to building: re-plan after a land conflict (spec 266)
+- 2027-01-02 done
+- 2027-01-02 correction C1 approved by the user: tests/cplat/test_291_compare_command_acceptance.py (sha256 8a4fcd2a386700ae2cc21bf6903d9feb12c44c2edf119f1f82a123a33bdb4fd7)

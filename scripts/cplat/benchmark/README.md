@@ -42,6 +42,30 @@ benchmark quick-task x3: pass^3 yes, pass@3 no, 2 of 3 runs passed; tokens media
 
 `pass^N` is yes when every run passed (a release needs this), `pass@N` when at least one did. The exit code is 0 only when every run is `done`. The release gate reads the same numbers (`cplat platform eval-gate --trials K`, CONTRIBUTING.md, Releases).
 
+## compare
+
+`cplat platform runs compare` (spec 291) measures three setups on the same three tasks: `plain` (Claude Code alone: no `CLAUDE.md`, no `.claude/`, no plugin), `light` (one plugin with the `cplat` launcher and the sample's hooks, no agents or commands, and a `CLAUDE.md` without the foundry's agents) and `full` (the plugins as a generated repo has them, run through `cplat headless`: `/component:plan`, then `/component:build`). It is not a gate: its records are kind `comparison` and no report, baseline or release check counts them ([ADR-193](../../../docs/adr/193-comparison-runs-stay-out-of-gates.md)). It is separate from the benchmarks above and changes none of them.
+
+Every session gets the same permission rules, no personal Claude Code settings, no MCP server and no auto memory. The record keeps what each session really loaded; a run that loaded something its setup forbids is `invalid`, not trusted.
+
+**Before the first run.** Spec 286 must be built, because the `build` task uses its hidden tests and reference solution. The samples are private repos with neutral names, so that a session cannot tell it is measured (no word such as `bench`, `compare`, `plain`, `light` or `full` in a name, description, path, commit, PR text or prompt; `--dry-run` shows every name and fails on a hit):
+
+- `ika100-demo/todo-service`: one commit with the files of `ika100/todo-api@136a96f`, no older history, no PRs. Used by `build` and `due-dates`.
+- `ika100-demo/package-index`: a copy of `pypiserver/pypiserver` with its history up to the commit in `compare/tasks.json`. Used by `existing-change`. `light` and `full` start from the adopted revision (`cplat adopt --type service-python`, kept as `compare/existing-change/adoption.patch`); `plain` starts from the original. The adoption is a one-time effort outside the figures.
+- An exact entry for the `--model` ID in `scripts/cplat/prices.json`. A prefix match does not count, and the command refuses without it.
+
+**Steps.**
+
+1. `cplat platform runs compare --check-reference`: every task's hidden tests must pass on its reference solution and fail on the unmodified sample.
+2. `cplat platform runs compare --trial <task> --model <id>`: three `plain` runs of one candidate. Do this for each candidate.
+3. `cplat platform runs compare --confirm <task>`: in a terminal, read the statement and each failed hidden test and answer whether it checks something the statement says. A task qualifies when its three trial runs are valid, `plain` failed a hidden test in at least one, and you answered yes. A task that qualifies nothing (every run passed, or the failed tests are not in the statement) is replaced: add a harder candidate of the same `kind` to `tasks.json` and trial it.
+4. `cplat platform runs compare --model <id> [--dry-run]`: with exactly three qualified tasks, 27 runs in three rounds (each round: three tasks in three setups, the first setup moving on by one per round). After round 1 it prints the projected cost.
+5. `cplat platform runs compare --report [<comparison id>] [--json]`: pass counts, pass^3, median and range of cost, tokens and minutes per task and setup, pairs of setups and the verdict.
+
+**Resume, limits and what `invalid` means.** A comparison belongs to one `--model` and stays open until all 27 runs are valid; run the same command again to continue. A stopped command leaves a run that the next start closes as `invalid: interrupted` (its cost counts) and repeats. A run ends at 240 minutes or USD 15. The whole comparison, trials included, stops at USD 120 (`--max-cost` can lower it, never raise it): the next start prints `spending limit reached: …`, and a new comparison for that model needs a spec change. An `invalid` run (loaded list breaks the setup or is unreadable, wrong main model, grading failed, a read of another run's PR, usage limit, network, GitHub, interrupted) is not counted and is run again, but its cost counts. A run that needs a person (`escalated`, `limit` or `no PR`) is counted as failed and shown with its reason. Only one compare command runs per machine (`compare.lock`).
+
+The sample is reset after every run, and Claude Code files leave the clone without a commit, so the PRs of all three setups are based on the same commit. The comparison selects tasks that `plain` can fail, so its pass rates do not describe everyday work, and nine runs per setup cannot show a smaller gap than 5 of 9.
+
 ## system-ship
 
 `cplat platform runs benchmark system-ship [--plugins plugins] [--reset-first] [--repeat N]` ships the system spec `system/spec.md` with its pinned plan `system/plan.md` (one repo first, then two that do not depend on each other). Each run is its own `benchmark` record with, per repo, wall clock, agent time, tokens, sessions, criteria and the most subagents at work at once, and for the run the overlap (the components' wall clocks summed over the run's; 1.0 means one after another). `--report` runs nothing and prints the stored runs per plugins tree with median and spread, and compares the newest two trees: a difference of medians inside the larger spread is no gain, and fewer than two runs per side is no result.

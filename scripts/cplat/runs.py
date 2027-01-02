@@ -29,6 +29,7 @@ error a marker skips the store for 3 minutes, in this process and the next comma
   cplat platform runs agent <event> ...                                       agent metrics of the current run (spec 089)
   cplat platform runs usage <run_id> | --session <id> [--json]                tokens and estimated cost per run (spec 099)
   cplat platform runs benchmark <quick-task|build|ship|spec-environments> [--reset-first] [--plugins DIR] fixed task on the sample repo (spec 099)
+  cplat platform runs compare [--trial T | --confirm T | --check-reference | --report [ID]] --model M   plain, light and full setups on graded tasks (spec 291)
   cplat platform runs journey begin|stage|wait|pr|round|show|end ...         the stages of a journey run (spec 136)
   cplat platform runs review <run_id> [--again] [--model M] | --pending      transcript review of a failed run (spec 287)
 
@@ -78,6 +79,7 @@ BATCH = 200
 MAX_TEXT = 500
 RESERVED = {"schema", "run_id", "kind", "repo", "spec", "platform_version", "mode", "started_at", "ended_at", "phases",
             "ci_rounds", "reruns", "escalation", "filed", "outcome", "resumes", "parent", "usage", "gates"}
+_FOLLOWUP_KEY = {"comparison-confirm": "task"}   # follow-up kind -> the data field that tells two lines of that kind apart (spec 291)
 FILERS: dict[str, Callable[[dict, float], tuple[str, str]]] = {}   # name -> retry(entry, timeout) -> (url, result)
 
 _KIND_RE = re.compile(r"^[a-z][a-z0-9-]*$")
@@ -732,7 +734,9 @@ def followup(run_id: str, kind: str, data: dict) -> str | None:
     """Buffer a follow-up line of `kind` for `run_id` (signature = kind; a re-write replaces it) and flush.
 
     Returns the warning line when it stays buffered, else None. Never raises."""
-    return _buffer_followups([{"schema": SCHEMA, "followup": kind, "signature": kind, "run_id": run_id, "at": _iso(utcnow()), **data}])
+    keyed = _FOLLOWUP_KEY.get(kind)    # one line per `keyed` value: the confirmations of three tasks of one comparison do not replace each other
+    signature = f"{kind}:{data[keyed]}" if keyed and keyed in data else kind
+    return _buffer_followups([{"schema": SCHEMA, "followup": kind, "signature": signature, "run_id": run_id, "at": _iso(utcnow()), **data}])
 
 
 def deferred_followup(run_id: str | None, file: str, status: str, reason: str, ref: str) -> str | None:
@@ -1285,6 +1289,9 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["benchmark"]:
         import runs_bench
         return runs_bench.main(argv[1:])
+    if argv[:1] == ["compare"]:
+        import runs_compare
+        return runs_compare.main(argv[1:])
     if argv[:1] == ["journey"]:
         import runs_journey
         return runs_journey.main(argv[1:])
