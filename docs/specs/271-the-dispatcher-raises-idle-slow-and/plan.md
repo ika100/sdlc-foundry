@@ -10,6 +10,7 @@ tasks:
     covers: [AC-271.9, AC-271.10, AC-271.11, AC-271.12, AC-271.13]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t2
     title: Watchdog follow-ups - idle reasons from waits_for, status rows from open_rows
     files: [scripts/cplat/dispatch_watchdog.py, scripts/cplat/dispatch_view.py, tests/cplat/test_271_watchdog_unit.py, tests/cplat/test_271_status_unit.py]
