@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -104,15 +105,28 @@ def take(repo: Path) -> Snapshot:
         layers=_layers(repo), worktree_dir=_worktree_root(repo).exists(), trusted=_trusted())
 
 
-def clean_up(repo: Path, before: Snapshot) -> None:
-    """Remove the probe's footprint. Never raises: the caller's `finally` must reach `differences`."""
+def _main_root(repo: Path) -> Path:
+    """The agent worktree folder of the clone's main checkout: Claude Code puts agent worktrees there, also for a session that
+    runs in a linked worktree. `git worktree list` names the main checkout first."""
+    trees = _worktrees(repo)
+    return _worktree_root(Path(trees[0][0])) if trees else _worktree_root(repo)
+
+
+def clean_up(repo: Path, before: Snapshot, agents: Iterable[str] = ()) -> None:
+    """Remove the probe's footprint. Never raises: the caller's `finally` must reach `differences`.
+
+    `agents`: the worktrees the probe's agents said they ran in. In the main checkout of a linked worktree only these are the
+    probe's: other sessions of the clone keep their agent worktrees in the same folder."""
     try:
         root = _worktree_root(repo).resolve()
+        main = _main_root(repo).resolve()
+        mine = {str(Path(a).resolve()) for a in agents}
         known = {p for p, _ in before.worktrees}
         gone: list[str] = []
         for path, branch in _worktrees(repo):
-            if path in known or not Path(path).is_relative_to(root):
+            if path in known or not (Path(path).is_relative_to(root) or (path in mine and Path(path).is_relative_to(main))):
                 continue
+            _git(repo, "worktree", "unlock", path)
             _git(repo, "worktree", "remove", "--force", path)
             if branch:
                 gone.append(branch)

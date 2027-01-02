@@ -124,6 +124,21 @@ def test_a_new_commit_on_a_branch_is_a_difference_ac_297_4(w):  # AC-297.4
     assert "HEAD" in left
 
 
+def test_from_a_linked_worktree_only_the_probes_own_copies_in_the_main_checkout_are_removed(w, tmp_path):
+    """Claude Code puts the agent worktrees of a session in a linked worktree into the main checkout, next to those of others."""
+    unit = tmp_path / "unit-worktree"
+    git_out(w.repo, "worktree", "add", "-q", "-b", "feature/unit", str(unit))
+    before = w.snap.take(unit)
+    mine = leave_agent_worktree(w.repo, "coder")
+    git_out(w.repo, "worktree", "lock", str(mine))
+    w.snap.clean_up(unit, before, [str(mine)])
+    assert w.snap.differences(unit, before) == []
+    other = leave_agent_worktree(w.repo, "tester")          # an agent of another session, started during the probe
+    w.snap.clean_up(unit, before, [str(mine), str(unit)])
+    assert other.is_dir() and "worktree-agent-tester" in git_out(w.repo, "branch", "--list")
+    assert unit.is_dir() and "feature/unit" in git_out(w.repo, "branch", "--list")
+
+
 def test_clean_up_never_raises_ac_297_4(w):  # AC-297.4
     before = w.snap.take(w.repo)
     (w.repo / ".claude" / "worktrees").write_text("a file, not a folder\n")
