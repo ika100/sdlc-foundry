@@ -31,6 +31,7 @@ tasks:
     covers: [AC-302.6]
     parallel_safe: true
     depends_on: [t1]
+    done: true
   - id: t3
     title: cplat dispatch pause --drain --wait [--timeout S]
     files: [scripts/cplat/dispatch.py, scripts/cplat/dispatch_drain_wait.py, scripts/cplat/waitdetach.py, tests/cplat/test_dispatch_drain_wait.py]

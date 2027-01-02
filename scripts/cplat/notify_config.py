@@ -20,7 +20,7 @@ import yaml
 from core import PlatformError
 
 EVENTS = ("approve", "answer", "escalation", "promote", "alert", "smoke", "run-done", "retro", "review", "signal", "done-on-its-own",
-          "triage", "budget", "stuck", "hold", "idle", "slow", "reminder")
+          "triage", "budget", "stuck", "hold", "idle", "slow", "reminder", "drained")
 CHANNELS = ("github", "slack", "email", "desktop")
 VALUES = ("off", "instant", "digest")
 DIGEST_CHANNELS = ("slack", "email")
@@ -31,7 +31,7 @@ DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 KEYCHAIN_SERVICE = "sdlc-foundry"
 GITHUB_INSTANT = ("approve", "answer", "escalation", "alert", "smoke", "review", "signal", "stuck", "hold", "idle", "slow")
 DESKTOP_INSTANT = ("approve", "answer", "escalation", "promote", "alert", "smoke", "review", "signal", "done-on-its-own",
-                 "triage", "budget", "stuck", "hold", "idle", "slow", "reminder")
+                 "triage", "budget", "stuck", "hold", "idle", "slow", "reminder", "drained")
 HINT = "see docs/notifications.md"
 
 

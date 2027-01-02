@@ -509,16 +509,16 @@ def run_cycle(repo: Path | str, policy, *, max_age: int = 0, announce: bool | No
         print(f"watchdog failed: {_first(err)}", file=sys.stderr)
     dispatch_notify.write_needs(slug, needs + new_needs, snap.issues if fresh else None, watchdog=wd)
     try:
+        dispatch_drain.settle(repo, slug)
+    except Exception as err:  # noqa: BLE001  a failing drain event never stops the dispatcher
+        print(f"drain event failed: {_first(err)}", file=sys.stderr)
+    try:
         inbox = dispatch_notify.inbox(repo)
         _record_needs(slug, inbox)
         dispatch_stops.record(repo, slug, inbox)
         dispatch_notify.notify_pass(repo, slug, inbox, policy=policy)
     except Exception as err:  # noqa: BLE001  a failing notification never stops the dispatcher
         print(f"notify failed: {_first(err)}", file=sys.stderr)
-    try:
-        dispatch_drain.settle(repo, slug)
-    except Exception as err:  # noqa: BLE001  a failing drain event never stops the dispatcher
-        print(f"drain event failed: {_first(err)}", file=sys.stderr)
     return out
 
 
