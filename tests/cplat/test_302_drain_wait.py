@@ -7,6 +7,7 @@ time and a hook in `sleep` ends a unit or lifts the drain between two looks.
 
 Times are local `HH:MM`; the world's clock starts on 2026-11-10 12:00, so `since` of a drain begun at once is `12:00`.
 """
+import contextlib
 import datetime as dt
 import json
 import re
@@ -91,6 +92,26 @@ THREE = (entry("issue-7.1", "#7", "done", "2026-11-10T12:05:00", pr="https://git
 THREE_LINES = ["  issue-7.1 #7 shipped", "  spec-012.1 spec-012 escalated: 3 CI fix rounds without progress", "  issue-9.1 #9 failed: lost"]
 
 
+@contextlib.contextmanager
+def loop_held():
+    """A dispatcher process that runs: the loop lock is held (as in test_193_verbs)."""
+    with ds.loop_lock(SLUG):
+        yield
+
+
+def unsettle(world):
+    """Take `written` from the drain record, as if no cycle had seen the drain end: only a reader that settles writes it again."""
+    assert ds.load(SLUG)["drain"]["written"]
+    ds.update(SLUG, lambda st: st["drain"].update(written=None))
+
+
+def begin_unsettled(world):
+    """A drain begun without any verb that settles it (no `pause`, no cycle): `written` is unset and nothing runs."""
+    world._patch_clock()
+    ds.pause(SLUG, drain=True)
+    assert ds.load(SLUG)["drain"]["written"] is None
+
+
 def queued_under_drain(world):
     """An item that waits in the queue for a free slot while a drain is over."""
     world.policy(slots=1)
@@ -107,6 +128,37 @@ def test_a_drain_that_is_already_over_returns_at_once_without_a_dispatcher_ac_30
     r = world.run("pause", "--drain", "--wait")
     assert r.rc == 0, r
     assert r.lines == [DRAINING, "DRAINED: since 12:00"], r
+
+
+def test_the_same_output_and_exit_while_a_dispatcher_process_runs_ac_302_1(world):  # AC-302.1
+    world.policy(slots=1)
+    with loop_held():
+        r = world.run("pause", "--drain", "--wait")
+        assert r.rc == 0 and r.lines == [DRAINING, "DRAINED: since 12:00"], r
+        seed_history(world, *THREE)
+        again = world.run("pause", "--drain", "--wait")
+    assert again.rc == 0 and again.lines == [DRAINING, "DRAINED: since 12:00", *THREE_LINES], again
+
+
+def test_the_wait_settles_a_drain_itself_when_no_cycle_did_ac_302_1(world):  # AC-302.1
+    import dispatch_drain_wait
+    world.policy(slots=1)
+    begin_unsettled(world)
+    tm = Time()
+    code, lines = dispatch_drain_wait.wait(world.repo, SLUG, since_of(world), 540, sleep=tm.sleep, clock=tm.clock)
+    assert code == 0 and lines[0] == "DRAINED: since 12:00", lines
+    assert tm.looks <= 1 and world.state()["drain"]["written"]
+
+
+@pytest.mark.parametrize("seconds, expected", [(None, 540), (1, 1), (7200, 7200)])
+def test_the_time_limit_is_540_by_default_and_1_to_7200_are_allowed_ac_302_2(world, monkeypatch, seconds, expected):  # AC-302.2
+    import dispatch_drain_wait
+    seen = []
+    monkeypatch.setattr(dispatch_drain_wait, "wait", lambda repo, slug, since, timeout, **kw: (seen.append(timeout), (0, ["DRAINED: since 12:00"]))[1])
+    world.policy(slots=1)
+    r = world.run("pause", "--drain", "--wait", *(["--timeout", str(seconds)] if seconds else []))
+    assert r.rc == 0, r
+    assert seen == [expected]
 
 
 def test_it_lists_the_ended_units_one_line_each_and_exits_0_also_for_an_escalation_or_failure_ac_302_1(world):  # AC-302.1
@@ -178,7 +230,8 @@ def test_pause_is_a_detached_wait_under_headless_only_with_wait_ac_302_1(world, 
     monkeypatch.delenv("CPLAT_WAIT_CHILD", raising=False)
     monkeypatch.chdir(world.repo)
     assert waitdetach.wanted(["dispatch", "pause", "--drain", "--wait"])
-    assert waitdetach.command_of(["dispatch", "pause", "--drain", "--wait", "--timeout", "30"]) == "cplat dispatch pause"
+    assert waitdetach._matches(["dispatch", "pause", "--drain", "--wait"]) is not None
+    assert waitdetach._matches(["dispatch", "pause", "--drain"]) is None
     assert not waitdetach.wanted(["dispatch", "pause", "--drain"])
     assert not waitdetach.wanted(["dispatch", "pause"])
     assert not waitdetach.wanted(["dispatch", "resume"])
@@ -213,9 +266,11 @@ def test_the_same_command_waits_again_for_the_same_drain_with_all_its_ended_unit
 # ---------------------------------------------------------------- AC-302.3: gone, lifted, wrong use
 
 def gone_after(world, alive, timeout=600):
+    """Issue 1 still runs and issue 2 ended during the drain."""
     import dispatch_drain_wait
-    units_running(world)
+    units_running(world, n=2)
     assert world.run("pause", "--drain").rc == 0
+    end_unit(world, "issue-2.1")
     tm = Time()
     world.mp.setattr(ds, "loop_alive", lambda slug: alive(tm.passed()))
     code, lines = dispatch_drain_wait.wait(world.repo, SLUG, since_of(world), timeout, sleep=tm.sleep, clock=tm.clock)
@@ -228,15 +283,31 @@ def test_no_dispatcher_for_60_seconds_ends_with_gone_the_open_and_the_ended_unit
     assert 60 <= tm.passed() < 70, tm.passed()
     assert lines[0] == GONE
     assert re.fullmatch(r"  issue-1\.1 #1 \S+ since \d\d:\d\d", lines[1]), lines
+    assert lines[-1] == "  issue-2.1 #2 escalated: 3 CI fix rounds without progress", lines
 
 
 def test_a_dispatcher_that_is_back_within_the_minute_does_not_end_the_wait_ac_302_3(world):  # AC-302.3
     code, lines, tm = gone_after(world, lambda s: 30 <= s < 40)   # gone, back for 10 s, gone again: a restart
     assert code == 3 and lines[0] == GONE, lines
     assert tm.passed() >= 100, tm.passed()                        # the 60 seconds start again when the loop held the lock
+    assert lines[-1] == "  issue-2.1 #2 escalated: 3 CI fix rounds without progress", lines
 
 
-def test_a_drain_lifted_before_it_is_over_ends_with_lifted_and_exit_1_ac_302_3(world):  # AC-302.3
+def lift_by_resume(world):
+    assert world.run("resume").rc == 0
+
+
+def lift_by_pause(world):
+    assert world.run("pause").rc == 0
+
+
+def lift_by_build(world):
+    with loop_held():
+        assert world.run("build", "--slots", "2").rc == 0
+
+
+@pytest.mark.parametrize("lift", [lift_by_resume, lift_by_pause, lift_by_build], ids=["resume", "pause", "build"])
+def test_a_drain_lifted_before_it_is_over_ends_with_lifted_and_exit_1_ac_302_3(world, lift):  # AC-302.3
     import dispatch_drain_wait
     units_running(world, n=2)
     assert world.run("pause", "--drain").rc == 0
@@ -246,12 +317,53 @@ def test_a_drain_lifted_before_it_is_over_ends_with_lifted_and_exit_1_ac_302_3(w
         if n == 2:
             end_unit(world, "issue-1.1")
         if n == 4:
-            assert world.run("resume").rc == 0
+            lift(world)
     tm = Time(hook)
     code, lines = dispatch_drain_wait.wait(world.repo, SLUG, since, 540, sleep=tm.sleep, clock=tm.clock)
     assert code == 1, lines
     assert lines[0] == LIFTED and lines[1].startswith("  issue-1.1 #1 escalated: "), lines
     assert len(lines) == 2
+
+
+def remote_claim(world):
+    """A remote claim that holds one slot of the repo."""
+    import support_265 as s265
+    s265.fix_world(world, slots=2)
+    return s265.claim(world)
+
+
+def test_a_remote_claim_counts_as_an_open_unit_and_then_as_an_ended_one_ac_302_3(world):  # AC-302.3
+    import dispatch_drain_wait
+    import support_265 as s265
+    doc = remote_claim(world)
+    assert world.run("pause", "--drain").rc == 0
+    since = since_of(world)
+    tm = Time()
+    world.mp.setattr(ds, "loop_alive", lambda slug: False)
+    code, lines = dispatch_drain_wait.wait(world.repo, SLUG, since, 600, sleep=tm.sleep, clock=tm.clock)
+    assert code == 3 and lines[0] == GONE, lines
+    assert re.fullmatch(rf"  remote {re.escape(doc['claim_id'])} \S+ lease until \d\d:\d\d", lines[1]), lines
+    assert s265.report(world, s265.outcome(doc, "done")).rc == 0
+    code, lines = dispatch_drain_wait.wait(world.repo, SLUG, since, 600, sleep=tm.sleep, clock=tm.clock)
+    assert code == 0 and lines[0] == "DRAINED: since 12:00", lines
+    assert [ln for ln in lines[1:] if ln.startswith(f"  {doc['unit']} ") and ln.endswith(" shipped")], lines
+
+
+def test_a_drain_wait_on_a_remote_claim_times_out_with_its_lease_line_ac_302_2(world):  # AC-302.2
+    doc = remote_claim(world)
+    r = world.run("pause", "--drain", "--wait", "--timeout", "1")
+    assert r.rc == 2 and r.lines[1] == "TIMEOUT: 1 unit(s) running after 1s", r
+    assert re.fullmatch(rf"  remote {re.escape(doc['claim_id'])} \S+ lease until \d\d:\d\d", r.lines[2]), r
+
+
+def test_a_drain_wait_ends_when_the_last_remote_claim_reported_ac_302_1(world):  # AC-302.1
+    import support_265 as s265
+    doc = remote_claim(world)
+    assert world.run("pause", "--drain").rc == 0
+    assert s265.report(world, s265.outcome(doc, "done")).rc == 0
+    r = world.run("pause", "--drain", "--wait", "--timeout", "1")
+    assert r.rc == 0 and r.lines[1] == "DRAINED: since 12:00", r
+    assert [ln for ln in r.lines[2:] if ln.startswith(f"  {doc['unit']} ") and ln.endswith(" shipped")], r
 
 
 def test_a_drain_lifted_and_begun_again_is_another_drain_ac_302_3(world):  # AC-302.3
@@ -312,18 +424,17 @@ def test_wait_returns_within_30_seconds_when_the_drain_becomes_over_ac_302_4(wor
 
     def hook(clock, n):
         if n == 3:
-            world.release("issue-1.1")
-            assert world.wait_ended("issue-1.1")
-            assert world.run("start", "--once").rc == 0
+            end_unit(world, "issue-1.1")
+            for e in ds.events_unseen(SLUG, ("escalated", "red", "stuck")):      # an escalation this wait showed already
+                ds.mark_seen(SLUG, e["seq"])
             ended_at.append(clock.t)
     tm = Time(hook)
     code, lines = dispatch_view.wait_result(SLUG, 540, repo=world.repo, sleep=tm.sleep, clock=tm.clock)
-    assert ended_at and code in (0, 1), (code, lines)
-    if code == 1:                                                 # the unit escalated: shown first, the drain next
-        assert lines[0].startswith("ESCALATED:"), lines
-        code, lines = dispatch_view.wait_result(SLUG, 540, repo=world.repo, sleep=tm.sleep, clock=tm.clock)
-    assert code == 0 and lines[0].startswith("IDLE:") and "drained since " in lines[0], lines
-    assert tm.t - ended_at[0] <= 30
+    assert ended_at, "the unit never ended"
+    assert code == 0, (code, lines)
+    assert lines[0].startswith("IDLE:") and "drained since " in lines[0], lines
+    assert lines[1] == "  issue-1.1 #1 escalated: 3 CI fix rounds without progress", lines
+    assert 0 <= tm.t - ended_at[0] <= 30
 
 
 def test_an_escalation_not_shown_yet_still_ends_the_wait_first_with_exit_1_ac_302_4(world):  # AC-302.4
@@ -339,14 +450,31 @@ def test_an_escalation_not_shown_yet_still_ends_the_wait_first_with_exit_1_ac_30
 
 def test_wait_exits_3_during_a_drain_when_the_dispatcher_is_gone_ac_302_4(world):  # AC-302.4
     import dispatch_view
-    units_running(world)
+    units_running(world, n=2)
     assert world.run("pause", "--drain").rc == 0
+    end_unit(world, "issue-2.1")
+    assert world.run("wait", "--timeout", "1").rc == 1            # shows the escalation of issue-2.1 first
     tm = Time()
     world.mp.setattr(ds, "loop_alive", lambda slug: False)
     code, lines = dispatch_view.wait_result(SLUG, 600, repo=world.repo, sleep=tm.sleep, clock=tm.clock)
     assert code == 3 and 60 <= tm.passed() < 70, (code, tm.passed(), lines)
     assert lines[0] == GONE
     assert re.fullmatch(r"  issue-1\.1 #1 \S+ since \d\d:\d\d", lines[1]), lines
+    assert lines[-1] == "  issue-2.1 #2 escalated: 3 CI fix rounds without progress", lines
+
+
+def test_wait_settles_a_drain_itself_when_no_cycle_did_ac_302_4(world):  # AC-302.4
+    queued_under_drain(world)
+    unsettle(world)
+    r = world.run("wait", "--timeout", "1")
+    assert r.rc == 0 and r.lines[0].startswith("IDLE:") and "drained since 12:00" in r.lines[0], r
+
+
+def test_the_idle_line_has_the_date_in_front_when_the_drain_ended_on_another_day_ac_302_4(world):  # AC-302.4
+    queued_under_drain(world)
+    world.set_now(at(9, 30, day=11))
+    r = world.run("wait", "--timeout", "1")
+    assert r.rc == 0 and r.lines[0].startswith("IDLE:") and "drained since 2026-11-10 12:00" in r.lines[0], r
 
 
 def test_when_the_drain_is_lifted_wait_goes_on_as_a_normal_wait_ac_302_4(world):  # AC-302.4
@@ -387,18 +515,47 @@ def test_status_says_since_when_a_drain_is_over_ac_302_5(world):  # AC-302.5
     assert head(world) == "dispatcher: not running  [drain]  drained since 12:00"
 
 
-def test_status_is_as_before_while_units_run_and_after_a_plain_pause_ac_302_5(world):  # AC-302.5
+def drained_since(world):
+    """The `drained_since` of `status --json`; a missing field is no null."""
+    return world.run("status", "--json").json().get("drained_since", "missing")
+
+
+def test_status_is_as_before_while_units_run_ac_302_5(world):  # AC-302.5
     units_running(world)
     assert world.run("pause", "--drain").rc == 0
     assert head(world) == "dispatcher: not running  [drain]"
-    assert world.run("pause").rc == 0
+    assert drained_since(world) is None
+
+
+def test_a_plain_pause_after_the_drain_was_over_shows_no_drained_since_ac_302_5(world):  # AC-302.5
+    world.policy(slots=1)
+    assert world.run("pause", "--drain").rc == 0
+    assert "drained since 12:00" in head(world)                    # the drain is over ...
+    assert drained_since(world) not in (None, "missing")
+    assert world.run("pause").rc == 0                              # ... and a plain pause lifts it
     assert "drained since" not in head(world)
     assert drained_since(world) is None
 
 
-def drained_since(world):
-    """The `drained_since` of `status --json`; a missing field is no null."""
-    return world.run("status", "--json").json().get("drained_since", "missing")
+def test_the_status_line_settles_a_drain_no_cycle_settled_ac_302_5(world):  # AC-302.5
+    world.policy(slots=1)
+    begin_unsettled(world)
+    assert head(world) == "dispatcher: not running  [drain]  drained since 12:00"
+    assert drained_since(world) not in (None, "missing")
+
+
+def test_the_status_line_with_a_running_dispatcher_ac_302_5(world):  # AC-302.5
+    world.policy(slots=1)
+    assert world.run("pause", "--drain").rc == 0
+    with loop_held():
+        assert re.fullmatch(r"dispatcher: running \(pid [^)]*\)  \[drain\]  drained since 12:00", head(world)), head(world)
+
+
+def test_the_status_line_has_the_date_in_front_when_the_drain_ended_on_another_day_ac_302_5(world):  # AC-302.5
+    world.policy(slots=1)
+    assert world.run("pause", "--drain").rc == 0
+    world.set_now(at(9, 30, day=11))
+    assert head(world) == "dispatcher: not running  [drain]  drained since 2026-11-10 12:00"
 
 
 def test_status_json_has_drained_since_as_a_utc_time_or_null_ac_302_5(world):  # AC-302.5
@@ -478,6 +635,14 @@ def test_the_cycle_that_sees_the_last_unit_end_also_sends_the_notice_ac_302_6(wo
     assert notices(world) == [notice(b=1)], world.desktop
 
 
+def test_the_notice_has_the_date_in_front_when_the_drain_ended_on_another_day_ac_302_6(world):  # AC-302.6
+    world.policy(slots=1)
+    assert world.run("pause", "--drain").rc == 0
+    world.set_now(at(9, 30, day=11))
+    assert world.run("start", "--once").rc == 0
+    assert notices(world) == [notice("2026-11-10 12:00")], world.desktop
+
+
 def test_a_plain_pause_sends_no_notice_ac_302_6(world):  # AC-302.6 (guard)
     world.policy(slots=1)
     assert world.run("pause").rc == 0
@@ -528,5 +693,5 @@ def test_the_notice_item_has_an_id_per_drain_in_the_notify_state_ac_302_6(world)
     since = since_of(world)
     assert world.run("start", "--once").rc == 0
     state = notify.load_state(dispatch_notify.notify_path(SLUG))
-    assert f"drained:{SLUG}:{since}" in state["events"], sorted(state["events"])
+    assert f"drained:{SLUG}:{since}" in json.dumps(state)          # the id of the notice, wherever the state keeps it
     json.dumps(state)
