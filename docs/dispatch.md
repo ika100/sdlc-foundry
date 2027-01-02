@@ -310,7 +310,7 @@ Each cycle the watchdog raises notices. It only reports and never stops, restart
 |---|---|---|
 | `idle` | slots (`ship_slots` for ship items) stay free for `idle_after` while queued items, or items held only for `ship-busy`, could start. A pace band that caps units counts, and the reason names it. Text: `idle: <k> of <n> slots used for <minutes> min while <m> items wait (<reasons>)` | paused, draining, a budget cap or the plan stop level holds starts, usage unknown, first reading, empty queue |
 | `slow` | a unit runs longer than `slow_factor` times the median of the last 10 done units of its kind and mode (5 h when fewer than 3). Once per unit; closes when it ends | the unit is paused, or is a remote claim |
-| `reminder` | an `escalation` or `stuck` need stays unanswered: every `remind_after`, at most 3 times. Quiet hours delay it | answered, resumed or skipped. In a system repo only `stuck` |
+| `reminder` | an `escalation` or `stuck` need stays unanswered: every `remind_after`, at most 3 times. Quiet hours delay it. Desktop only by default, never a GitHub issue; the first cycle after the update closes the reminder issues opened before, and the counts carry on | answered, resumed or skipped. In a system repo only `stuck` |
 
 `cplat dispatch status` lists open notices after the escalated-today lines: `watchdog: idle spec-266, slow spec-265.1, reminder #42`; `--json` has `watchdog[]`. The digest gains a Watchdog section.
 

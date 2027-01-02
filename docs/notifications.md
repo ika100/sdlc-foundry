@@ -30,7 +30,7 @@ To see what waits for you right now, run `cplat next` or `cplat needs`. Notifica
 | `hold` | a run is on hold (sent by the dispatcher) |
 | `idle` | slots stay free while work waits (sent by the dispatcher) |
 | `slow` | a unit runs much longer than similar units (sent by the dispatcher) |
-| `reminder` | an escalation or stuck need is still unanswered (sent by the dispatcher) |
+| `reminder` | an escalation or stuck need is still unanswered (sent by the dispatcher); never sent to GitHub |
 
 ## Channels
 
@@ -57,7 +57,7 @@ Quiet hours hold instant sends, except an alert on prod. Held events go into the
 
 ## Platform repo escalations
 
-Escalations of runs in the platform repo (`shape: platform`) go to the desktop, never to GitHub, unless you set `events.escalation.github` yourself. The first escalation notice stays on the desktop, but its reminders go to GitHub as well. The issues a platform run files by itself are unaffected. Other [shapes](GLOSSARY.md#shape) are unchanged.
+Escalations of runs in the platform repo (`shape: platform`) go to the desktop, never to GitHub, unless you set `events.escalation.github` yourself. Reminders stay on the desktop (and Slack or email where you set them) in every repo, never on GitHub: `events.reminder.github` has no effect, and `cplat platform doctor` warns when `notify.yaml` sets it ([ADR-192](adr/192-reminders-never-go-to-github.md)). The issues a platform run files by itself are unaffected. Other [shapes](GLOSSARY.md#shape) are unchanged.
 
 ## Where secrets go
 

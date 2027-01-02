@@ -24,6 +24,7 @@ tasks:
     covers: []
     parallel_safe: true
     depends_on: []
+    done: true
 ---
 
 The first build (plan.v1.md, verification.md) is on main. This plan builds only what the amendment of 2026-12-31 needs, plus the two follow-ups the verification named, so that every active criterion is checked against the current code. ADR-192 (`docs/adr/192-reminders-never-go-to-github.md`) was created by the architect and is in no task.
