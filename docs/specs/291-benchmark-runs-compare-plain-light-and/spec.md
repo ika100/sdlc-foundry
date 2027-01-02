@@ -1,7 +1,7 @@
 ---
 spec_id: 291-benchmark-runs-compare-plain-light-and
 title: Benchmark runs compare plain, light and full setups
-status: building
+status: done
 priority: P1
 shape: platform
 docs: needed
@@ -130,3 +130,4 @@ What the `due-dates` statement asks for, and its hidden tests check, each point 
 - 2027-01-02 building
 - 2027-01-02 done
 - 2027-01-02 back to building: re-plan after a land conflict (spec 266)
+- 2027-01-02 done
