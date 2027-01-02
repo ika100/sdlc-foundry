@@ -17,6 +17,7 @@ tasks:
     covers: [AC-271.2, AC-271.3, AC-271.4, AC-271.5, AC-271.7, AC-271.8]
     parallel_safe: true
     depends_on: []
+    done: true
   - id: t3
     title: Dispatcher and notification guides, changelog fragment
     files: [docs/notifications.md, docs/dispatch.md, docs/changelog.d/271-reminders-off-github.changed.md]

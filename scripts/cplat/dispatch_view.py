@@ -233,20 +233,8 @@ def _escalated_today(slug: str, repo: Path | str | None = None) -> list[dict]:
 
 def _watchdog_rows(state: dict) -> list[dict]:
     """The open watchdog notices (idle, slow, reminders) of the state's `watchdog` section."""
-    wd = state.get("watchdog") or {}
-    rows = []
-    need = (wd.get("idle") or {}).get("need")
-    if need:
-        waiting = (need.get("consequence") or {}).get("waiting") or []
-        rows.append({"kind": "idle", "item": str(waiting[0]) if waiting else "", "since": need.get("since"),
-                     "text": need.get("reason") or ""})
-    for unit, n in (wd.get("slow") or {}).items():
-        rows.append({"kind": "slow", "item": str(unit), "since": n.get("since"), "text": n.get("reason") or ""})
-    for rec in (wd.get("reminders") or {}).values():
-        if int(rec.get("count") or 0) >= 1:
-            rows.append({"kind": "reminder", "item": str(rec.get("item") or ""), "since": rec.get("first"),
-                         "text": f"reminder {rec['count']} of 3"})
-    return rows
+    import dispatch_watchdog    # here: dispatch_watchdog uses `_phase` of this module, a top-level import would be circular
+    return [{**r, "item": str(r.get("item") or ""), "text": str(r.get("text") or "")} for r in dispatch_watchdog.open_rows(state)]
 
 
 def _unit_rows(units: list[dict], counted: dict, titles: dict[str, str]) -> list[dict]:
