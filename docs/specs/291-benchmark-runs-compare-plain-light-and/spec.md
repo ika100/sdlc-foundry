@@ -131,3 +131,4 @@ What the `due-dates` statement asks for, and its hidden tests check, each point 
 - 2027-01-02 done
 - 2027-01-02 back to building: re-plan after a land conflict (spec 266)
 - 2027-01-02 done
+- 2027-01-02 correction C1 approved by the user: tests/cplat/test_291_compare_command_acceptance.py (sha256 8a4fcd2a386700ae2cc21bf6903d9feb12c44c2edf119f1f82a123a33bdb4fd7)
