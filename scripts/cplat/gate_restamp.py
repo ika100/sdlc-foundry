@@ -21,7 +21,7 @@ def _script(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return core.run([sys.executable, str(repo / SCRIPT), *args], cwd=repo, check=False)
 
 
-def restamp(repo: Path, since: str, reason: str) -> tuple[bool, list[str]]:
+def restamp(repo: Path, since: str, reason: str, message: str = COMMIT_MESSAGE) -> tuple[bool, list[str]]:
     """Make the samples match the workflow: nothing when they do, a recorded restamp (committed) when they do not.
 
     `(False, lines)` means the script refused (a scan, upload or artifact line changed): a real capture is needed.
@@ -35,5 +35,5 @@ def restamp(repo: Path, since: str, reason: str) -> tuple[bool, list[str]]:
         lines = [ln for ln in (p.stderr or p.stdout).splitlines() if ln.strip()]
         raise core.PlatformError(f"{SCRIPT} restamp failed (exit {p.returncode}): {lines[-1] if lines else 'no output'}")
     core.run(["git", "add", MANIFEST], cwd=repo)
-    core.run(["git", *core.git_identity(repo), "commit", "-s", "-m", COMMIT_MESSAGE, "--", MANIFEST], cwd=repo)
+    core.run(["git", *core.git_identity(repo), "commit", "-s", "-m", message,"--", MANIFEST], cwd=repo)
     return True, [f"RESTAMPED the gate samples since {since[:7]}: {reason}"]

@@ -68,6 +68,18 @@ def test_waits_for_text_comes_first_in_the_reason(clock):
     assert need["reason"].endswith("(spec-266: waits for spec-1)")
 
 
+def test_the_idle_reason_takes_waits_for_from_the_waiting_rows():
+    cycle = {"queue": [ROW], "held": [], "waiting": [{"item": ROW["item"], "waits_for": {"text": "waits for spec-1"}}]}
+    [row] = dw._waiting(cycle)
+    assert dw._reason(row, None, 0) == "waits for spec-1"
+
+
+def test_an_item_not_in_waiting_keeps_not_started():
+    cycle = {"queue": [ROW], "held": [], "waiting": [{"item": "other", "waits_for": {"text": "waits for x"}}]}
+    [row] = dw._waiting(cycle)
+    assert dw._reason(row, None, 0) == "not started"
+
+
 def test_a_pace_band_only_names_the_reason_when_the_units_reach_it(clock):
     out = dc.CycleResult(queue=[ROW])
     gate = dispatch_gate.Gate(max_running=3)

@@ -1,7 +1,7 @@
 ---
 spec_id: 298-unattended-runs-refresh-stale-gate
 title: Unattended runs refresh stale gate samples
-status: approved
+status: done
 priority: P1
 shape: platform
 tracks: [1603]
@@ -68,6 +68,11 @@ Unattended runs.
 - **A9** (decided by the user, 2026-12-31) The refresh may use the person's full GitHub login inside an unattended unit, in this command only, to create, push to, read and remove its own temporary repository. No other step gets the login, and the App gets no new permissions. This is an exception to AC-242.6 (AC-298.7).
 - **A10** (decided by the user, 2026-12-31) The refresh may delete its temporary repositories and their images without asking, including leftovers, but only those with both its name pattern and its marker (AC-298.3, AC-298.4).
 - **A11** (decided by the user, 2026-12-31) Captures use the account and the self-hosted runner of spec 255's private capture, and no paid GitHub Actions minutes (AC-298.1, AC-298.6).
+- Decided by the user (2027-01-01, stop of spec-298.1): test_298_capture_gh.py::test_the_repository_is_created_private_with_the_marker_in_the_creating_call: its FakeGh has no rule for `gh repo create`, so create() correctly raises; approve adding rule("repo","create") to the test? Answer: "The user approved: the fake gh in this test has a rule for repo create. Committed and recorded with test-diff --approve."
+- Decided by the user (2027-01-01, stop of spec-298.1): test_298_refresh.py::test_without_the_setting_the_refresh_creates_nothing_and_exits_3_with_one_line: the seams fixture writes the settings file, so the setting is never missing; approve the test deleting/overriding it? Answer: "The user approved: the test removes the settings file that the fixture wrote and uses the real preflight, which finds no account. Committed and recorded with test-diff --approve; it passes."
+- Decided by the user (2027-01-01, stop of spec-298.1): test_298_refresh.py::test_leftovers_are_listed_before_any_repository_is_created: counts listing calls by text without "create", but leftovers() lists with `--json name,description,createdAt`; change t2 gate_capture_gh.leftovers() to list via `gh api` (no test change)? Answer: "The user approved: change gate_capture_gh.leftovers() to list through gh api as a fix round; the test stays as it is."
+- Decided by the user (2027-01-01, stop of spec-298.1): docs/auto-merge.md:46 paragraph over 100 words fails quality: let the fix round shorten it in t6 text? Answer: "The user approved: shorten the paragraph in docs/auto-merge.md to at most 100 words without dropping a fact."
+- Decided by the user (2027-01-01, stop of spec-298.3): Re-plan the tasks that touch docs/auto-merge.md against current main, or will you resolve the conflict? Answer: "Yes: re-plan the documentation task once against the current main (docs/auto-merge.md, and docs/backlog.md, which conflicts too)."
 
 ## Notes for the architect
 
@@ -90,3 +95,11 @@ None.
 - 2026-12-31 priority P1 given by you
 - 2026-12-31 the three open questions answered by the user, all as suggested; AC-298.1, AC-298.4, AC-298.6 and AC-298.7 made more exact
 - 2026-12-31 approved
+- 2027-01-01 answer to the stop of spec-298.1 approved by the user: "The user approved: the fake gh in this test has a rule for repo create. Committed and recorded with test-diff --approve."
+- 2027-01-01 answer to the stop of spec-298.1 approved by the user: "The user approved: the test removes the settings file that the fixture wrote and uses the real preflight, which finds no account. Committed and recorded with test-diff --approve; it passes."
+- 2027-01-01 answer to the stop of spec-298.1 approved by the user: "The user approved: change gate_capture_gh.leftovers() to list through gh api as a fix round; the test stays as it is."
+- 2027-01-01 answer to the stop of spec-298.1 approved by the user: "The user approved: shorten the paragraph in docs/auto-merge.md to at most 100 words without dropping a fact."
+- 2027-01-01 building
+- 2027-01-01 done
+- 2027-01-01 correction C1 approved by the user: tests/cplat/test_298_capture_gh.py (sha256 76c75182534ff8f097818eb41c882dac9b2b9b65342ef9091854e4ff3afda012)
+- 2027-01-01 answer to the stop of spec-298.3 approved by the user: "Yes: re-plan the documentation task once against the current main (docs/auto-merge.md, and docs/backlog.md, which conflicts too)."

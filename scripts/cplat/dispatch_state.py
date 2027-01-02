@@ -15,6 +15,7 @@ import fcntl
 import json
 import os
 import re
+import sys
 import tempfile
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -262,6 +263,15 @@ def resume(slug: str) -> None:
     update(slug, go)
 
 
+def _mark_resolved(slug: str, key: str) -> None:
+    """The stop of `key` is no longer shown at once (spec 300); a failed mark never fails the verb."""
+    try:
+        import stops
+        stops.mark_resolved(slug, key)
+    except Exception as err:  # noqa: BLE001 - best effort by design
+        print(f"warning: stop of {key} not marked resolved: {err}", file=sys.stderr, flush=True)
+
+
 def resume_item(slug: str, key: str) -> None:
     """Drop the item's skip and its needs-decision / stuck hold."""
     def go(st: dict) -> None:
@@ -269,6 +279,7 @@ def resume_item(slug: str, key: str) -> None:
         st["steering"]["holds"].pop(key, None)
         st["steering"].setdefault("caller_holds", {}).pop(key, None)
     update(slug, go)
+    _mark_resolved(slug, key)
 
 
 def utc_stamp() -> str:
@@ -338,6 +349,7 @@ def unpin(slug: str, key: str) -> None:
 
 def skip(slug: str, key: str, reason: str) -> None:
     update(slug, lambda st: st["steering"]["skipped"].__setitem__(key, {"reason": reason, "at": stamp()}))
+    _mark_resolved(slug, key)
 
 
 def hold(slug: str, key: str, reason: str, unit: str | None) -> None:

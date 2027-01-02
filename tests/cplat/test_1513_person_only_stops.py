@@ -91,9 +91,12 @@ def test_the_driver_resumes_a_repeated_stop_once_then_asks(w, spawned):
 # ---------------- the refused --defer suggests an answer only when one can help ----------------
 
 def test_a_refusal_no_answer_can_settle_suggests_nothing_and_names_the_persons_approval():
-    line = testdiff_defer.escalate_hint("tests/test_tasks.py", "criterion ids changed: ['AC-001.4']", "the retag", "+3/-3 lines")
-    assert "(suggested:" not in line and "cplat spec test-diff --approve tests/test_tasks.py" in line
-    assert appship_sched.person_only(line, [])
+    sha = "ab" * 32
+    line = testdiff_defer.escalate_hint("tests/test_tasks.py", "criterion ids changed: ['AC-001.4']", "the retag", "+3/-3 lines",
+                                        sha, "12-14")
+    assert ("--question 'Approve this change of tests/test_tasks.py, lines 12-14 (criterion ids changed: [’AC-001.4’]; "
+            "the retag; +3/-3 lines; sha256 " + sha[:12] + ")? (suggested: approve)'") in line
+    assert appship_sched.person_only(line, [])     # the coordinator never takes the question's suggestion
 
 
 def test_the_refusal_an_answer_settles_keeps_its_suggestion():

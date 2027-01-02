@@ -42,7 +42,7 @@ def stuck_need(slug: str, unit: dict, cause: str = "environment", reason: str | 
             "since": unit.get("ended_at") or ds.now().astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "reason": reason or f"unit {unit['unit']} ended twice without finishing (cause {cause}); log: {log}",
             "command": f"gh issue edit {issue} --remove-label {NEEDS_DECISION}" if issue else f"cplat dispatch resume {spec}",
-            "cwd_repo": slug, "consequence": {"log": log, "starts": int(unit.get("starts") or 2)}, "way_back": None}
+            "cwd_repo": slug, "consequence": {"log": log, "starts": int(unit.get("starts") or 2), "cause": cause}, "way_back": None}
 
 
 def _stuck_open(slug: str, item: dict, issues: list[dict] | None, holds: dict) -> bool:

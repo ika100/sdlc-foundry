@@ -46,6 +46,7 @@ and run it for real. Everything that can be code is code (and has tests in tests
   cplat platform rules check|rebaseline [--only PATH …] [--json] [--reason WHY] every prompt rule classified, reasoned and marked (spec 168)
   cplat platform change-quality [--since vX.Y.Z] [--json]   fix causes, blast radius, change-failure rate (spec 223)
   cplat platform app token|git-credential|setup ...   the owner's GitHub App mints CI and dispatcher tokens (spec 242)
+  cplat platform gate-samples refresh [--check] [--since REF] [--reason TEXT] | leftovers [--json] [--remove OWNER/NAME]   refresh the gate samples (spec 298)
   cplat platform runs init|flush|report|begin|phase|end|agent|gate|usage|benchmark ...   private run records, agent metrics, usage and cost
   cplat system set --env ENV [--promote RULE] [--policy POLICY] [--host HOST] [--observability lgtm|none|off] [--notify TARGET|off]   one environment's promote rule, policy, host, observability or alert notify target
   cplat runs [--json] [--since DAYS] [--repo OWNER/NAME] [--spec ID]   the run list (active and recent runs)
@@ -59,6 +60,7 @@ Plumbing keeps its name:
   cplat model show [--json] [--app APP] [--repo-dir DIR]   the declared domain model of a system repo
   cplat spec new|check|approve|set-status|task-done|hash|trace|index|list|migrate ...   feature specs in docs/specs/ (ADR-026)
   cplat taint status | clear <session-id>|--all   sessions that read secret material; only a person clears them
+  cplat stops hook                     the session hook that shows dispatcher stops (spec 300)
   cplat gitlock hook                   PreToolUse hook: clears a stale empty index.lock before an unattended agent's git write
   cplat adr add <slug> --decision "<one line>" [--offline]   the next ADR from the template and its index row
   cplat pr wait|open…   wait <number|url> [-R owner/repo] [--merge]: CI watch; open --title T: commit -s, push, PR in one step
@@ -110,7 +112,8 @@ NOUNS: dict[str, dict[str, tuple[str, list[str]]]] = {
     "issue": {"triage": ("triage", [])},
     "platform": {"doctor": ("doctor", []), "update": ("update", []), "versions": ("versions", []), "fleet": ("fleet", []), "runs": ("runs", []), "retro": ("retro", []),
                  "release": ("platrelease", []), "pr-check": ("house_rules", []), "eval-gate": ("evalgate", []), "rules": ("rulescheck", []),
-                 "hold": ("holdcmd", []), "change-quality": ("changequality", []), "app": ("ghapp", [])},
+                 "hold": ("holdcmd", []), "change-quality": ("changequality", []), "app": ("ghapp", []),
+                 "gate-samples": ("gate_refresh", [])},
 }
 
 PLUMBING = {
@@ -118,7 +121,7 @@ PLUMBING = {
     "headless": "headless", "deps": "deps", "alerts": "alerts", "tokens": "tokens", "budget": "budget", "adopt": "adopt",
     "needs": "needs", "notify": "notify", "dispatch": "dispatch", "adr": "adrcmd", "plan": "plancmd",
     "next": "nextcmd", "waits": "waitdetach", "roadmap": "roadmap", "taint": "taint",
-    "gitlock": "gitlockhook", "events": "eventscmd",
+    "gitlock": "gitlockhook", "events": "eventscmd", "stops": "stopnotice",
 }
 
 RUNLIST_VALUED = ("--since", "--repo", "--spec")

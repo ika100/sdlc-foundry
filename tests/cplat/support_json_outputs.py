@@ -138,7 +138,9 @@ def _dispatch_state(root: Path, mp) -> None:
                     "titles": {"#1": "Fix the parser", "#4": "a queued bug", "#5": "a blocked bug",
                                "#8": "a remote bug"},
                     "needs": [{"item": "spec-009", "kind": "approve", "since": "2026-11-10T08:30:00",
-                               "reason": "draft without open questions", "command": "/component:spec approve 9"}]}))
+                               "reason": "draft without open questions", "command": "/component:spec approve 9",
+                               "cause": "decision",
+                               "questions": [{"key": "q1", "text": "Approve the draft?", "answered": False}]}]}))
     ds.update(SLUG, lambda st: st.update(watchdog={"slow": {"issue-1.1": {
         "id": "slow:acme/shop-api:issue-1.1", "kind": "slow", "since": "2026-11-10T10:30:00Z",
         "reason": "slow: issue-1.1 running 3.0 h in phase running (usual 1.0 h)"}}}))

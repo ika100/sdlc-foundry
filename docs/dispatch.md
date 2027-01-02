@@ -127,7 +127,7 @@ issue `stale-premise` and closes it. A reopened issue is never closed as stale a
 
 Each unit runs `cplat headless` in its own worktree under `${XDG_STATE_HOME:-~/.local/state}/sdlc-foundry/dispatch/<owner>__<name>/worktrees/`
 on `fix/issue-<N>` or `feature/<spec id>`. Before it starts, the dispatcher claims the issue (label `in-progress`, assignee `@me`, a comment
-that names `cplat dispatch`). Fix units are landed by the dispatcher itself (`cplat dispatch land`); ship units land themselves.
+that names `cplat dispatch`). Fix units are landed by the dispatcher (`cplat dispatch land`); ship units land themselves.
 
 - A unit that ends without finishing is **restarted once** in the same worktree; a second time it is `stuck` and you get a `stuck` need
   with the log path.
@@ -252,9 +252,13 @@ The dispatcher uses the owner's GitHub App ([guide](unattended-delivery.md#one-g
 
 Each unit gets a `gh` shim and a git credential helper that mint a short-lived token limited to the unit's repo and its [system repo](GLOSSARY.md#system-repo). A unit never sees the key. A push that changes `.github/workflows` is refused (the App has no Workflows permission): change workflows yourself.
 
+## Stops in your Claude session
+
+An interactive session lists open stops until answered, resumed or skipped; you answer. A take leases a stop to one session for two hours.
+
 ## Verbs
 
-All verbs take `--repo DIR` (default `.`); `plan`, `status`, `report` and `inbox` take `--json`. The `--json` output of `plan`, `status` and `report` is public: [Public JSON outputs](JSON-OUTPUTS.md) lists its fields and the rules for changing them, and the `inbox` output stays internal.
+All verbs take `--repo DIR` (default `.`); `plan`, `status`, `report` and `inbox` take `--json`. The `--json` of `plan`, `status` and `report` is public ([Public JSON outputs](JSON-OUTPUTS.md)); `inbox` stays internal.
 
 | Verb | What it does |
 |---|---|
@@ -262,7 +266,7 @@ All verbs take `--repo DIR` (default `.`); `plan`, `status`, `report` and `inbox
 | `cplat dispatch start --detach` | run the loop in its own session (log `loop.log` in the state directory) and return; a loop that runs already is adopted |
 | `cplat dispatch budget [--today N \| --reset-today]` | the limit of the day; raise it for today only, or go back to the policy |
 | `cplat dispatch setup (--show [--json] \| --tokens-per-day N)` | the policy file from the 7-day hint; `--tokens-per-day` commits it through a pull request that merges on green CI (refused when the file exists) |
-| `cplat dispatch answer <item> --answer TEXT [--question K\|C<n>\|<file>]` | answer the stop of an item: a file question (a spec's frozen-test need) records the answer in the spec's Changelog, and the item goes on once its files are answered; a `C<n>` question (a [spec correction](unattended-delivery.md#what-a-run-no-longer-asks)) takes `approve` or `reject: <reason>`; any other answer goes into its spec as an assumption (back to draft when a criterion changes) or as a comment on its issue; the item goes on once every question has an answer |
+| `cplat dispatch answer <item> --answer TEXT [--question K\|C<n>\|<file>]` | answer the stop of an item: a file question (a spec's frozen-test need) records the answer in the spec's Changelog, and the item goes on once its files are answered; a person-only frozen-test question (it names the file, the line ranges and the content's sha256) takes `approve` or `reject: <reason>`, only from the person's own session, and `approve` writes the approved content with the answer; a `C<n>` question (a [spec correction](unattended-delivery.md#what-a-run-no-longer-asks)) takes `approve` or `reject: <reason>`; any other answer goes into its spec as an assumption (back to draft when a criterion changes) or as a comment on its issue; the item goes on once every question has an answer |
 | `cplat dispatch start [--once]` | run the loop (one cycle with `--once`); prints one line per action: `started`, `adopted`, `landing`, `done`, `escalated`, `restarted`, `stuck`, `closed ... as stale`, `approved`, `no starts: <why>` |
 | `cplat dispatch plan` | read-only view: policy, tokens, candidates with verdict, mode, slot and premise |
 | `cplat dispatch status [--all] [--watch] [--json]` | local reads, no model call and no `gh`: the loop, whether starts are allowed, the slots in use and why free ones stay free (`idle:`), a table of the running units (item, name, kind, phase, tasks done of total, since, tokens, last activity, PR; a unit without news for 30 minutes shows `quiet <m> min` and its log path, a unit in a recorded wait shows `waiting: <command>`), the queue with what each item `waits for`, what `needs you`, held items, today's escalations and a `today` line. `waits for` is one of: a start hold (`paused`, `draining`, `daily budget`, `monthly budget`, `usage unknown`, `pace`, `weekly target`, `5-hour stop`, `usage limit until HH:MM`), `pace band (at most N running)`, `first reading`, `no free slot`, `ship slot busy (<item>)`, `ship_slots reached`, `blocked (<why>)`, `overlaps (<what>)`, `filler only` or `premise not yet checked`. The queue shows 10 items; `--all` shows every one. `--watch` redraws every 30 s on a terminal (Ctrl-C stops; not with `--json`). The queue, reasons and titles are those of the last cycle. `--json` is public, see [Public JSON outputs](JSON-OUTPUTS.md) |
@@ -274,11 +278,12 @@ All verbs take `--repo DIR` (default `.`); `plan`, `status`, `report` and `inbox
 | `cplat dispatch slots <N>` | override the slots (1 to 10); a lower number stops nothing, it only delays starts |
 | `cplat dispatch prioritize <item>` | pin an item first |
 | `cplat dispatch skip <item> --reason <text>` | hold an item |
+| `cplat dispatch take <item> --session <id>` | lease an open stop to one session |
 | `cplat dispatch hold <item> --reason <text> \| --clear` | hold an item for a caller, or lift it; notifies as `hold`, routed like `stuck` unless `events.hold` is set |
 
 When a `pause --drain` has run out (no unit is open and no remote claim is live), the dispatcher writes one `drained` event to the local event list, once per drain. To wait for it without polling, run `cplat events --follow --kind drained --once`; it exits 0 at the first `drained` event. See [JSON-OUTPUTS.md](JSON-OUTPUTS.md) for the lines.
 
-An item is `#<N>` or `issue-<N>` (the issue), or `spec-<N>`, a zero-padded number (`054`) or the spec id (the spec). A bare number is the spec or the open issue with that number; it is refused (exit 2, nothing changes) when it is both or neither, or when the open issues cannot be read. Write `spec-<N>` or `#<N>` then. Steering takes effect within one cycle (60 seconds) and survives a restart of the loop.
+An item is `#<N>` or `issue-<N>` (the issue), or `spec-<N>`, a zero-padded number (`054`) or the spec id (the spec). A bare number is the spec or the open issue with that number; it is refused (exit 2) when it is both or neither, or the open issues cannot be read. Write `spec-<N>` or `#<N>`. Steering takes effect within one cycle (60 seconds) and survives a restart of the loop.
 
 ## Remote slots
 
@@ -305,7 +310,7 @@ Each cycle the watchdog raises notices. It only reports and never stops, restart
 |---|---|---|
 | `idle` | slots (`ship_slots` for ship items) stay free for `idle_after` while queued items, or items held only for `ship-busy`, could start. A pace band that caps units counts, and the reason names it. Text: `idle: <k> of <n> slots used for <minutes> min while <m> items wait (<reasons>)` | paused, draining, a budget cap or the plan stop level holds starts, usage unknown, first reading, empty queue |
 | `slow` | a unit runs longer than `slow_factor` times the median of the last 10 done units of its kind and mode (5 h when fewer than 3). Once per unit; closes when it ends | the unit is paused, or is a remote claim |
-| `reminder` | an `escalation` or `stuck` need stays unanswered: every `remind_after`, at most 3 times. Quiet hours delay it | answered, resumed or skipped. In a system repo only `stuck` |
+| `reminder` | an `escalation` or `stuck` need stays unanswered: every `remind_after`, at most 3 times. Quiet hours delay it. Desktop only by default, never a GitHub issue; the first cycle after the update closes the reminder issues opened before, and the counts carry on | answered, resumed or skipped. In a system repo only `stuck` |
 
 `cplat dispatch status` lists open notices after the escalated-today lines: `watchdog: idle spec-266, slow spec-265.1, reminder #42`; `--json` has `watchdog[]`. The digest gains a Watchdog section.
 

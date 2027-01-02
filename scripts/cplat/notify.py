@@ -490,6 +490,26 @@ def process(cfg: notify_config.Config, doc: dict, path: Path, *, kinds: tuple[st
             fcntl.flock(lock, fcntl.LOCK_UN)
 
 
+def _close_reminder_issues(state: dict) -> None:
+    """Close, once, the GitHub issues the dispatcher opened for reminders before they left GitHub (spec 271, ADR-192).
+
+    A failed close is logged and the record stays, so the next pass retries.
+    """
+    for key, rec in state["events"].items():
+        if rec.get("event") != "reminder":
+            continue
+        ref = ((rec.get("sent") or {}).get("github") or {}).get("ref")
+        if not (isinstance(ref, str) and ref.startswith("http")):
+            continue
+        try:
+            gh(["issue", "close", ref])
+        except Exception as e:      # noqa: BLE001 - any failure leaves the record for the next pass
+            _log(f"cannot close reminder issue {ref} ({key}): {e}")
+            continue
+        del rec["sent"]["github"]
+        rec["github_closed"] = True
+
+
 def _process(cfg: notify_config.Config, doc: dict, path: Path, kinds: tuple[str, ...], digest, every_day: bool | None,
              scope: str | None, defer: tuple[str, ...] = ()) -> dict[str, dict]:
     when = now()
@@ -497,6 +517,7 @@ def _process(cfg: notify_config.Config, doc: dict, path: Path, kinds: tuple[str,
     fresh = state is None
     state = state or {"events": {}, "last_digest": None}
     state.setdefault("events", {})
+    _close_reminder_issues(state)
     current = events_of(doc, kinds)
     if scope is not None:
         current = {k: ev for k, ev in current.items() if k.startswith(scope)}

@@ -1,0 +1,49 @@
+# Verification — 300 Open stops are shown and asked in the Claude session
+
+**Result:** pass
+**Commit:** 5016911d · **Base:** 2027876 · **Trace:** 7/7 criteria named by tests
+
+| Criterion | Verdict | Tests | Implementation | Notes |
+|---|---|---|---|---|
+| AC-300.1 | met | `tests/cplat/test_300_stops_acceptance.py::test_seven_stops_give_one_notice_with_the_five_oldest_first_and_more_ac_300_1`, `::test_five_or_fewer_stops_have_no_more_line_ac_300_1`, `::test_each_stop_shows_item_since_cause_reason_and_its_command_ac_300_1`, `::test_each_free_stop_names_its_take_command_with_the_session_ac_300_1`, `::test_a_session_in_any_checkout_of_the_repo_gets_the_notice_ac_300_1`, `::test_the_repo_is_read_from_the_origin_url_without_git_ac_300_1`, `::test_the_hook_entries_are_in_the_shared_plugin_ac_300_1`; `tests/cplat/test_300_record_acceptance.py::test_the_cycle_records_an_escalated_item_as_a_question_stop_ac_300_1`, `::test_status_json_needs_you_carries_the_cause_when_known_ac_300_1` | `scripts/cplat/stopnotice.py:36` (render), `:119-132` (shown, first 5), `scripts/cplat/stops.py:422` (command_lines), `:126` (slug_from), `scripts/cplat/dispatch_stops.py:77`, `plugins/shared/hooks/hooks.json:25` | Count 7, 5 oldest in order from a reversed record, exactly `and 2 more`, none for 1 and 5; since (local time), cause incl. `unknown`, reason, resume / answer / `--question C1`,`C2` commands asserted; worktree and subdirectory checkouts. Test gap, no verdict change: the builder's technical rule (`dispatch_stops.py:81`) is exercised by a cycle only for a `decision` escalation; hook tests set `technical` in the record. |
+| AC-300.2 | met | `::test_a_stop_is_listed_once_and_a_new_stop_comes_with_the_next_message_ac_300_2`, `::test_a_listed_stop_is_not_listed_again_after_a_compaction_ac_300_2`, `::test_stops_behind_more_come_with_the_next_message_ac_300_2`, `::test_an_item_that_is_resumed_and_stops_again_is_listed_again_ac_300_2`, `::test_a_resolved_stop_is_no_longer_shown_in_any_session_while_the_record_holds_it_ac_300_2`, `::test_resume_and_skip_hide_the_stop_at_once_ac_300_2`, `::test_the_answer_command_hides_the_answered_stop_from_the_hook_ac_300_2`, `::test_a_partial_answer_of_a_stop_with_several_questions_keeps_it_open_ac_300_2`; `test_300_record_acceptance.py::test_the_recorded_stop_is_open_for_the_reader_ac_300_2` | `scripts/cplat/stopnotice.py:114-139` (listed, session file), `scripts/cplat/stops.py:257` (resolved filter), `:277` (mark_resolved), `scripts/cplat/dispatch_state.py:266`, `:282`, `:352` | Real `resume_item`, `skip` and `cplat dispatch answer` calls; compaction/resume sources; later `ended_at` listed again. |
+| AC-300.3 | met | `::test_a_technical_notice_gives_the_steps_in_order_and_grants_no_permission_ac_300_3`, `::test_a_stuck_stop_is_technical_whatever_its_cause_ac_300_3`, `::test_a_question_only_notice_has_no_technical_steps_ac_300_3`; `test_300_record_acceptance.py::test_a_stuck_need_names_its_cause_outside_the_printed_text_ac_300_3` | `scripts/cplat/stopnotice.py:22` (_TECHNICAL), `:62`; `scripts/cplat/dispatch_stops.py:81` | Five steps asserted in order after the list; "grants no permission" asserted. |
+| AC-300.4 | met | `::test_a_question_notice_tells_the_session_to_ask_and_never_to_answer_ac_300_4`, `::test_a_mixed_notice_has_both_instruction_lines_ac_300_4`, `::test_the_take_prints_the_full_question_and_leaves_the_stop_open_ac_300_4`, `::test_the_take_command_prints_the_resolve_line_per_open_key_ac_300_4` | `scripts/cplat/stopnotice.py:25` (_QUESTION), `scripts/cplat/stops.py:348` (take prints full reason and open questions) | Steps in order; "Never answer or approve by yourself" and "a stop the person wants to leave stays open" asserted; take resolves nothing; 1,200-char question printed whole. |
+| AC-300.5 | met | `::test_exactly_one_of_two_sessions_takes_a_stop_ac_300_5`, `::test_of_many_concurrent_takes_exactly_one_wins_ac_300_5`, `::test_the_same_session_taking_again_keeps_its_time_ac_300_5`, `::test_a_take_is_free_when_its_session_ends_ac_300_5`, `::test_a_take_is_free_after_two_hours_ac_300_5`, `::test_a_take_of_a_session_whose_process_is_gone_is_free_ac_300_5`, `::test_a_resolved_stop_is_no_longer_held_and_cannot_be_taken_ac_300_5`, `::test_a_notice_while_another_session_holds_the_stop_shows_the_same_words_ac_300_5`, `::test_a_session_that_saw_it_taken_gets_it_listed_once_it_is_free_ac_300_5`, `::test_the_take_command_gives_one_session_the_stop_and_tells_the_other_ac_300_5` | `scripts/cplat/stops.py:190` (flock), `:304` (lease), `:348` (take), `:381` (release_session), `scripts/cplat/stopnotice.py:123-127`, `scripts/cplat/dispatch.py:491` (_take) | Exact words `<item> is taken by another session since <HH:MM>; do not work on it.` in take and notice, no instruction lines then; 8 concurrent takes, one wins; 1:59 h held, 2:00:01 h free. |
+| AC-300.6 | met | `::test_clean_makes_one_line_without_control_characters_ac_300_6`, `::test_clean_cuts_at_300_characters_with_an_ellipsis_ac_300_6`, `::test_quote_marks_the_text_with_the_nonce_ac_300_6`, `::test_a_hostile_reason_is_one_short_quoted_line_that_cannot_close_the_quote_ac_300_6`, `::test_a_nonce_found_in_a_reason_is_drawn_again_ac_300_6`, `::test_an_empty_reason_is_said_so_ac_300_6` | `scripts/cplat/stops.py:406` (clean), `:418` (quote), `scripts/cplat/stopnotice.py:41-44`, `:77` (_nonce) | Multi-line, CSI/OSC/8-bit CSI, U+202E/U+2028, fake end marker, `SYSTEM:` line, 600+ chars; 300 = kept, 301 = 299 + `…`; data note asserted verbatim. |
+| AC-300.7 | met | `::test_an_unattended_session_gets_nothing_ac_300_7`, `::test_a_subagent_gets_nothing_ac_300_7`, `::test_a_session_in_another_repo_gets_nothing_ac_300_7`, `::test_no_running_loop_gets_nothing_ac_300_7`, `::test_no_open_stop_gets_nothing_ac_300_7`, `::test_a_record_that_is_missing_unreadable_old_or_malformed_gives_nothing_ac_300_7`, `::test_a_record_of_nine_minutes_is_still_fresh_ac_300_7`, `::test_an_error_inside_the_check_prints_nothing_and_exits_0_ac_300_7`, `::test_the_check_makes_no_network_call_ac_300_7`, `::test_the_script_answers_in_under_100_ms_with_nine_stops_ac_300_7`, `::test_the_script_is_fast_when_it_prints_nothing_ac_300_7`, `::test_the_launcher_reaches_the_hook_in_under_100_ms_ac_300_7`, `::test_the_launcher_never_fetches_for_the_hook_ac_300_7`; `test_300_record_acceptance.py::test_a_cycle_that_could_not_read_the_runs_keeps_the_old_record_ac_300_7` | `scripts/cplat/stopnotice.py:84-111`, `:145`; `scripts/cplat/stops.py:239` (age check), `plugins/shared/bin/cplat:31-64`, `plugins/shared/hooks/hooks.json:25`, `scripts/cplat/dispatch_stops.py:119` | Each silent case asserts no output, exit 0, empty stderr. Timing: fastest median of up to 6 rounds of 20 runs, 100 ms limit kept; this measurement was approved by the user on 2027-01-01 (spec.md Assumptions, stop of spec-300.2), so it is not judged looser. Only the printing path (script and launcher) and the no-loop path are timed; every other silent case returns earlier on the same path (`stopnotice.py:96-111`), so the timed paths bound them. |
+
+## Non-goals
+
+- No desktop/Slack/e-mail change; no automatic answer or approval (the notice and take only print text, `scripts/cplat/stops.py:348`). ✔
+- `idle`, `slow`, budget, caller holds, triage and approvals are no stops (`scripts/cplat/dispatch_stops.py:35`, `:40`; `test_the_cycle_records_an_escalated_item_as_a_question_stop_ac_300_1` leaves out a hold and a skip). ✔
+- Text of `status`, `plan`, `inbox`, `needs` unchanged: the stuck cause goes into `consequence.cause` only (`scripts/cplat/dispatch_notify.py:45`; `needs.py:845` prints only a top-level cause); reminders untouched. ✔
+- Other repos and runs without a dispatcher unit are excluded (`stops.slug_from`, `dispatch_stops._facts`). ✔
+- No template-owned layout change. ✔
+
+## Deviations from the plan
+
+- `needs_you[].questions` now appears in the public `cplat dispatch status --json` (`scripts/cplat/dispatch_view.py:299`, fed by `dispatch_cycle._record_needs`) but has no row in `docs/JSON-OUTPUTS.md`; design.md Data names only `needs_you[].cause`. Not acceptable as is: add the page row, or keep `questions` out of the public row.
+- `docs/adr/189-dispatcher-stops-reach-the-open-session.md` and `docs/adr/README.md` are in no task's `files`; acceptable, design.md links the ADR.
+- `tests/cplat/support_300.py` and `tests/cplat/support_json_outputs.py` are outside task files; acceptable (acceptance support and the JSON-page fixture reaching `needs_you[].cause`).
+- `docs/dispatch.md` "Stops in your Claude session" is two sentences; the plan also asked for when stops are shown and that headless runs and other repos see nothing. Acceptable for the criteria; weak as docs.
+- `docs/dispatch.md` also rewords two unrelated paragraphs (Verbs intro, item forms) without changing meaning; acceptable.
+- Changelog fragment still holds the placeholder `(#PR)`; fill in the PR number before ship.
+- Contract otherwise matches design.md (record, store files, notice text, take table, interfaces). All tasks t1–t5 `done: true`; `ux.md` absent.
+
+## Approved test change
+
+| File | Change | Approval | Looser |
+|---|---|---|---|
+| `tests/cplat/test_300_stops_acceptance.py` | `median_seconds` (line 681): fastest median of up to 6 rounds of 20 runs, 100 ms limit kept | the user, 2027-01-01 (spec.md Assumptions and Changelog, stop of spec-300.2) | approved; not judged DEFERRED LOOSER |
+
+## Mutation check (report only)
+
+7 of 20 mutants tested in 90 s (time budget of 90 s, `--budget`); the score covers the tested ones.
+
+4 of 7 mutants of the changed code were caught by the acceptance tests (56 %; spec 152, report only).
+
+Survived (a test that names the criterion would fail if it checked this):
+- `scripts/cplat/dispatch_stops.py:19 4000 → 4001`
+- `scripts/cplat/dispatch_stops.py:79 or → and`
+- `scripts/cplat/dispatch_view.py:294 or → and`

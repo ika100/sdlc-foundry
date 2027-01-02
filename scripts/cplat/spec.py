@@ -920,6 +920,10 @@ def test_diff(root: Path, base: str, files: list[str], *, red: str | None = None
             elif not ok and f in texts and (said := testdiff_rename.judge(
                     root, red or base, testdiff_defer.last_accepted(root, red or base, f) or "", texts[f][1])):
                 out[f] = (True, said)
+        import testdiff_person                   # spec 296: the person's recorded approve of exactly this content
+        for f, (ok, _) in out.items():
+            if not ok and (person := testdiff_person.passes(root, red or base, f)):
+                out[f] = (True, person)
     for f, (ok, why) in out.items():          # spec 171 (AC-171.7): a refused file that defines no test is a helper
         if not ok and f in texts and not _test_names(texts[f][0]) and not _test_names(texts[f][1]):
             out[f] = (False, "test helper (defines no test): " + why)
@@ -2107,8 +2111,9 @@ def main(argv: list[str]) -> int:
             # #983: no user reads an unattended session, so an approval there is relayed, never the user's own
             print("ERROR: an unattended session cannot approve a test change: only the user approves it\n"
                   "  fix: an unattended run records a frozen-test fix with --defer (cplat spec test-diff --defer <file> "
-                  "--task <task> --reason '<the defect>'); --defer applies a retag an approved spec records and an answer "
-                  "the person recorded; a refused --defer escalates with cause decision and the question it prints",
+                  "--task <task> --reason '<the defect>'); --defer applies a retag an approved spec records, an answer the "
+                  "person recorded and the person's recorded approve of that exact content; a refused --defer escalates "
+                  "with cause decision and the question it prints",
                   file=sys.stderr)
             return 1
         for f, digest in approve_test_change(root, ns.base, ns.approve, ns.reason).items():

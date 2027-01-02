@@ -237,6 +237,49 @@ def _run_family(rows: list[dict], run_id: str | None) -> set[str]:
     return fam
 
 
+def _bound_suffix(file: str, question: dict) -> str:
+    import testdiff_person
+    return testdiff_person.suffix(file, str(question.get("lines") or ""), str(question["sha256"]))
+
+
+def _settle_person_only(slug: str, spec_id: str, worktree: Path, question: dict, file: str, text: str) -> tuple[str, dict, list[str]]:
+    """Spec 296 (AC-296.3, .5, .6): the checks and the file change of the answer to a person-only question. Returns the verdict, the
+    extra ledger fields and the paths to commit. Nothing is written before every check has passed."""
+    import frozen_need
+    import testdiff_defer
+    import testdiff_person
+    if not corrections.person_present():
+        raise PlatformError("only the person approves a frozen-test change")
+    verb, _ = _parse_answer(text)
+    digest, lines = str(question["sha256"]), str(question.get("lines") or "")
+    blob = question.get("blob")
+    target = worktree / file
+    if verb == "approve":
+        data = frozen_need.find_proposal(slug, spec_id, file, digest)
+        if data is None and lines != "deleted":
+            d = testdiff_person.Decision("approve", text, "", ds.today(), file, lines, digest, None)
+            data = testdiff_person.proposal(worktree, d, blob)
+        if data is None and lines != "deleted":
+            raise PlatformError(f"the proposed content of {file} (sha256 {digest[:12]}) is no longer kept: approve it with "
+                                f"cplat spec test-diff --approve {file} in the run's checkout")
+        if lines == "deleted":
+            if spec_pr._git_ok(worktree, "ls-files", "--", file).strip():
+                spec_pr._git_ok(worktree, "rm", "-q", "--", file)
+            target.unlink(missing_ok=True)
+        else:
+            testdiff_defer.write_back(worktree, file, data)
+            blob = testdiff_defer.store_blob(worktree, data)
+        return verb, {"lines": lines, "verdict": verb, "blob": blob}, [file]
+    touched: list[str] = []
+    current = target.read_bytes() if target.is_file() else None
+    if testdiff_person.content_sha(current) == digest:
+        red = du.git(["log", "-1", "--format=%H", "--grep", "acceptance tests for"], cwd=worktree, check=False) or ""
+        old = testdiff_defer.last_accepted(worktree, red.strip(), file) if red.strip() else None
+        if old is not None and testdiff_defer.write_back(worktree, file, old.encode()):
+            touched = [file]
+    return verb, {"lines": lines, "verdict": verb, "blob": blob}, touched
+
+
 def _answer_file(repo: Path, slug: str, key: str, worktree: Path, unit: dict, state: dict | None, file: str, text: str,
                  save_answers: Callable[[dict], None] | None = None, after_commit: Callable[[], None] | None = None) -> list[str]:
     """AC-275.6: the answer to one file question of the spec's frozen-test need; a Changelog line `--defer` trusts, recorded in the ledger."""
@@ -255,12 +298,22 @@ def _answer_file(repo: Path, slug: str, key: str, worktree: Path, unit: dict, st
     if not path.is_file():
         raise PlatformError(f"{rel} is not in {worktree}")
     unit_name = str(unit["unit"])
+    person = bool(question.get("person_only"))
+    bound: dict = {}
+    touched: list[str] = []
+    if person:   # spec 296: steps 1-5 of the design, before anything is written
+        verb, bound, touched = _settle_person_only(slug, spec_id, worktree, question, file, text)
     spec = specmod.read(path.parent)
-    specmod.save(path, spec.meta, specmod.add_changelog(spec.body, f'answer to the stop of {unit_name} approved by the user: "{text} ({file})"'))
-    spec_pr._git_ok(worktree, "add", "--", f"docs/specs/{spec_id}")
-    spec_pr._git_ok(worktree, "commit", "-s", "-m", f"docs(spec): answer to the stop of {spec_id} about {file}", "--", f"docs/specs/{spec_id}")
+    tail = _bound_suffix(file, question) if person else f" ({file})"
+    specmod.save(path, spec.meta, specmod.add_changelog(spec.body, f'answer to the stop of {unit_name} approved by the user: "{text}{tail}"'))
+    spec_pr._git_ok(worktree, "add", "--", f"docs/specs/{spec_id}", *[t for t in touched if (worktree / t).exists()])
+    spec_pr._git_ok(worktree, "commit", "-s", "-m", f"docs(spec): answer to the stop of {spec_id} about {file}", "--", f"docs/specs/{spec_id}", *touched)
     sha = du.git(["rev-parse", "HEAD"], cwd=worktree)
-    answer_records.record(slug, spec_id, sha, unit_name, text, file=file, sha256=question["sha256"])
+    answer_records.record(slug, spec_id, sha, unit_name, text, file=file, sha256=question["sha256"], **bound)
+    if person:
+        import runs
+        newest = (question.get("runs") or [None])[0]
+        runs.frozen_answer_followup(newest, slug, spec_id, file, str(question["sha256"]), bound["verdict"])
     answers = {**(unit.get("answers") or {}), file: text}
     if save_answers:
         save_answers(answers)

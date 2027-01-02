@@ -1,7 +1,7 @@
 ---
 spec_id: 271-the-dispatcher-raises-idle-slow-and
 title: The dispatcher raises idle, slow and unanswered needs
-status: approved
+status: done
 priority: P1
 shape: platform
 docs: needed
@@ -107,3 +107,5 @@ None.
 - 2026-12-31 draft: amend: one collected reminder issue instead of one per item
 - 2026-12-31 the person rejected the collected issue before approval; amended instead: reminders no longer go to GitHub (AC-271.1 and AC-271.6 withdrawn, AC-271.10 to AC-271.13 and A6 to A8 added, A3 revised)
 - 2027-01-01 approved; the old plan is plan.v1.md
+- 2027-01-02 building
+- 2027-01-02 done

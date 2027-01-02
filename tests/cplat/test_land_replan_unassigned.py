@@ -11,7 +11,7 @@ import spec
 from land171_world import git, make_world
 from support_266 import (SPEC_DIR, architect, build, clean_checkout, committed_tasks, conflict_in_f, conflict_in_unowned,
                          feature_commit, go_back, planned, start_replan, state)
-from test_266_unlisted_files import MANIFEST, conflict_in_manifest, gate_calls, gate_world
+from test_266_unlisted_files import MANIFEST, capture_returns, conflict_in_manifest, gate_calls, gate_world
 
 PLAN_MD = f"{SPEC_DIR}/plan.md"
 SPEC_MD = f"{SPEC_DIR}/spec.md"
@@ -63,7 +63,7 @@ def test_the_task_that_gains_an_unassigned_path_is_reopened_with_its_trailer(wor
     assert "Replan-Task: t2 with=main" in body and "paths=extra.txt" in body
 
 
-def test_the_restamp_runs_in_the_last_resolved_and_its_refusal_stops(world, capsys, monkeypatch):
+def test_the_restamp_runs_in_the_last_resolved_and_a_capture_exit_3_stops(world, capsys, monkeypatch):  # AC-298.9
     gate_world(world, monkeypatch)
     conflict_in_f(world)
     conflict_in_manifest(world)
@@ -78,9 +78,10 @@ def test_the_restamp_runs_in_the_last_resolved_and_its_refusal_stops(world, caps
     git(world.repo, "commit", "-qm", "chore(plan): t1 done")
     assert gate_calls(world) == []
     monkeypatch.setenv("GATE_REFUSE", "1")
+    capture_returns(world, monkeypatch, 3, "no self-hosted runner set for captures")
     rc, out, err = build(world, capsys, "resolved", "t1")
     assert rc == 4, out + err
-    assert "STOPPED: " in out and "real capture" in out
+    assert "STOPPED: " in out and "cannot capture here" in out
     assert state(world)["phase"] == "land" and state(world)["cause"] == "decision"
     monkeypatch.delenv("GATE_REFUSE")
     monkeypatch.setattr("land_replan.current", lambda repo: {**(state(world)["land_replan"]), "state": "planned"})

@@ -35,6 +35,7 @@ import dispatch_notify
 import dispatch_ready
 import dispatch_remote
 import dispatch_slots
+import dispatch_stops
 import dispatch_waits
 import run_slot
 import dispatch_state as ds
@@ -510,6 +511,7 @@ def run_cycle(repo: Path | str, policy, *, max_age: int = 0, announce: bool | No
     try:
         inbox = dispatch_notify.inbox(repo)
         _record_needs(slug, inbox)
+        dispatch_stops.record(repo, slug, inbox)
         dispatch_notify.notify_pass(repo, slug, inbox, policy=policy)
     except Exception as err:  # noqa: BLE001  a failing notification never stops the dispatcher
         print(f"notify failed: {_first(err)}", file=sys.stderr)
@@ -530,8 +532,17 @@ def _need_item(obj: dict) -> str:
 
 def _record_needs(slug: str, inbox: dict) -> None:
     """`last_cycle.needs`: the inbox items of the pass, compact (the view merges them with what is local and fresher)."""
-    items = [{"item": _need_item(i.get("object") or {}), "kind": i.get("kind"), "since": i.get("since"), "reason": i.get("reason"),
-              "command": i.get("command")} for i in inbox.get("items") or []]
+    items = []
+    for i in inbox.get("items") or []:
+        row = {"item": _need_item(i.get("object") or {}), "kind": i.get("kind"), "since": i.get("since"), "reason": i.get("reason"),
+               "command": i.get("command")}
+        cause = i.get("cause") or (i.get("consequence") or {}).get("cause")
+        if cause:
+            row["cause"] = cause
+        questions = [{"key": q.get("key"), "answered": bool(q.get("answered"))} for q in i.get("questions") or [] if isinstance(q, dict)]
+        if questions:
+            row["questions"] = questions
+        items.append(row)
     ds.update(slug, lambda st: st.setdefault("last_cycle", {}).__setitem__("needs", items))
 
 

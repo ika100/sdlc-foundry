@@ -1,4 +1,4 @@
-"""Spec 271 acceptance tests: the dispatcher watchdog (AC-271.1 to AC-271.7, AC-271.9).
+"""Spec 271 acceptance tests: the dispatcher watchdog (AC-271.2 to AC-271.5, AC-271.7, AC-271.9, AC-271.10, AC-271.13).
 
 Contract: design.md "Contract" (`dispatch_watchdog.check`, `reminders`, `digest_lines` through the digest, the notify events).
 The seams are the public functions of the contract, the dispatcher state in a temporary XDG home, a fake clock
@@ -339,7 +339,7 @@ def test_the_watchdog_never_stops_restarts_or_kills_a_unit(home, dw, monkeypatch
     assert running == before
 
 
-# ---------------- AC-271.1 reminders ----------------
+# ---------------- AC-271.10 reminders ----------------
 
 def escalation(spec="265-some-spec", issue=None, since="2026-12-21T04:05:00Z", kind="escalation"):
     return {"id": f"{kind}:{SLUG}:{spec}:1", "kind": kind, "stage": "Build", "since": since,
@@ -357,7 +357,7 @@ def remind(home, dw, items, when, *, notify_state=None, unavailable=(), kinds=KI
                         notify_config.load(), notify_state or {"events": {}}, when)
 
 
-def test_a_need_open_for_two_hours_is_reminded_with_the_exact_text(home, dw):  # AC-271.1
+def test_a_need_open_for_two_hours_is_reminded_with_the_exact_text(home, dw):  # AC-271.10
     need = escalation()
     assert remind(home, dw, [need], at(4, 10)) == []          # first seen: the first notice is not a reminder
     assert remind(home, dw, [need], at(6, 9)) == []
@@ -369,14 +369,14 @@ def test_a_need_open_for_two_hours_is_reminded_with_the_exact_text(home, dw):  #
     assert remind(home, dw, [need], at(6, 11))[0]["id"] == r["id"]   # at most once per remind_after
 
 
-def test_an_issue_need_is_named_by_its_number(home, dw):  # AC-271.1
+def test_an_issue_need_is_named_by_its_number(home, dw):  # AC-271.10
     need = escalation(spec=None, issue=42, kind="stuck")
     remind(home, dw, [need], at(4, 10))
     [r] = remind(home, dw, [need], at(6, 10))
     assert r["reason"].startswith("reminder 1: #42 waits for you since 2026-12-21 04:05")
 
 
-def test_at_most_three_reminders_per_need_every_remind_after(home, dw):  # AC-271.1
+def test_at_most_three_reminders_per_need_every_remind_after(home, dw):  # AC-271.10
     need = escalation()
     remind(home, dw, [need], at(4, 10))
     ids = [remind(home, dw, [need], at(h, 10)) for h in (6, 8, 10, 12, 14)]
@@ -385,7 +385,7 @@ def test_at_most_three_reminders_per_need_every_remind_after(home, dw):  # AC-27
     assert ds.load(SLUG)["watchdog"]["reminders"][need["id"]]["count"] == 3
 
 
-def test_remind_after_comes_from_the_policy(home, dw):  # AC-271.1
+def test_remind_after_comes_from_the_policy(home, dw):  # AC-271.10
     need = escalation()
     pol = home.policy(remind_after="30m")
     home.now = at(4, 10)
@@ -394,7 +394,7 @@ def test_remind_after_comes_from_the_policy(home, dw):  # AC-271.1
     assert len(dw.reminders(*args, at(4, 40))) == 1
 
 
-def test_no_reminder_in_quiet_hours_and_one_after_the_window(home, dw):  # AC-271.1
+def test_no_reminder_in_quiet_hours_and_one_after_the_window(home, dw):  # AC-271.10
     home.config.write_text("quiet_hours: '03:00-07:00'\n")
     need = escalation()
     remind(home, dw, [need], at(4, 10))
@@ -404,20 +404,20 @@ def test_no_reminder_in_quiet_hours_and_one_after_the_window(home, dw):  # AC-27
 
 
 @pytest.mark.parametrize("record", [{"dropped": "stale"}])
-def test_a_dropped_need_is_never_reminded(home, dw, record):  # AC-271.1
+def test_a_dropped_need_is_never_reminded(home, dw, record):  # AC-271.10
     need = escalation()
     state = {"events": {need["id"]: record}}
     remind(home, dw, [need], at(4, 10), notify_state=state)
     assert remind(home, dw, [need], at(12, 0), notify_state=state) == []
 
 
-def test_a_need_of_a_kind_the_dispatcher_does_not_notify_is_not_reminded(home, dw):  # AC-271.1
+def test_a_need_of_a_kind_the_dispatcher_does_not_notify_is_not_reminded(home, dw):  # AC-271.10
     need = escalation()
     remind(home, dw, [need], at(4, 10), kinds=("stuck",))
     assert remind(home, dw, [need], at(12, 0), kinds=("stuck",)) == []
 
 
-def test_an_answered_resumed_or_skipped_need_loses_its_reminders(home, dw):  # AC-271.1
+def test_an_answered_resumed_or_skipped_need_loses_its_reminders(home, dw):  # AC-271.10
     need = escalation()
     remind(home, dw, [need], at(4, 10))
     assert len(remind(home, dw, [need], at(6, 10))) == 1
@@ -426,14 +426,14 @@ def test_an_answered_resumed_or_skipped_need_loses_its_reminders(home, dw):  # A
     assert remind(home, dw, [need], at(6, 30)) == []          # a need that comes back starts its clock again
 
 
-def test_a_need_that_may_only_be_hidden_keeps_its_record(home, dw):  # AC-271.1
+def test_a_need_that_may_only_be_hidden_keeps_its_record(home, dw):  # AC-271.10
     need = escalation()
     remind(home, dw, [need], at(4, 10))
     remind(home, dw, [], at(5, 0), unavailable=[{"kinds": ["escalation"]}])
     assert need["id"] in ds.load(SLUG)["watchdog"]["reminders"]
 
 
-def test_the_notify_pass_reminds_a_stuck_need_on_both_channels_and_never_twice(home):  # AC-271.1
+def test_the_notify_pass_reminds_a_stuck_need_on_the_desktop_only_and_never_twice(home):  # AC-271.10
     stuck = dn.stuck_need(SLUG, {"unit": "issue-123.1", "item": "#123", "key": "issue-123", "run_id": "r1", "log": "/tmp/x.log"})
     stuck["since"] = "2026-12-21T08:30:00Z"
     doc = {"items": [stuck], "unavailable": []}
@@ -449,8 +449,6 @@ def test_the_notify_pass_reminds_a_stuck_need_on_both_channels_and_never_twice(h
     first = (run(at(11, 0)) or [None])[0]
     assert first == "reminder 1: #123 waits for you since 2026-12-21 08:30 (2.5 h)"
     assert run(at(11, 30)) == [first]                         # nothing new
-    titles = [c[c.index("--title") + 1] for c in home.gh_calls if c[:2] == ["issue", "create"]]
-    assert titles.count(first) == 1                           # the reminder reaches GitHub as well, once
     assert [t for t in run(at(13, 0))][-1].startswith("reminder 2: #123")
     doc["items"] = []
     before = len(home.desktop)
@@ -475,44 +473,58 @@ def test_idle_slow_and_reminder_wait_for_the_end_of_quiet_hours(home):  # AC-271
     assert [t for t, _ in home.desktop] == [item["reason"]] and out[item["id"]]["sent"]
 
 
-# ---------------- AC-271.6 channels ----------------
+# ---------------- AC-271.13 channels ----------------
 
-@pytest.mark.parametrize("event", ["idle", "slow", "reminder"])
-def test_the_recommended_preset_sends_the_watchdog_events_to_desktop_and_github(home, event):  # AC-271.6
-    cells = notify_config.recommended().get(event)
-    assert cells == {"github": "instant", "slack": "off", "email": "off", "desktop": "instant"}
-    assert notify_config.load().events.get(event) == cells
+def test_the_recommended_preset_sends_idle_and_slow_to_desktop_and_github_and_a_reminder_to_the_desktop_only(home):  # AC-271.13
+    both = {"github": "instant", "slack": "off", "email": "off", "desktop": "instant"}
+    desktop_only = {"github": "off", "slack": "off", "email": "off", "desktop": "instant"}
+    for preset in (notify_config.recommended(), notify_config.load().events):
+        assert preset.get("idle") == both and preset.get("slow") == both
+        assert preset.get("reminder") == desktop_only
 
 
-def test_a_platform_escalation_stays_desktop_only_but_its_reminder_goes_to_github(home):  # AC-271.6
+def test_a_platform_escalation_and_its_reminder_are_desktop_only(home):  # AC-271.13
     cfg = notify_config.load()
     assert notify_config.cells_for(cfg, "escalation", "platform")["github"] == "off"
     assert notify_config.cells_for(cfg, "escalation", "platform")["desktop"] == "instant"
-    assert notify_config.cells_for(cfg, "reminder", "platform")["github"] == "instant"
+    assert notify_config.cells_for(cfg, "reminder", "platform")["github"] == "off"
     assert notify_config.cells_for(cfg, "reminder", "platform")["desktop"] == "instant"
+    assert notify_config.cells_for(cfg, "reminder", None)["github"] == "off"
 
 
-@pytest.mark.parametrize("kind", ["idle", "slow", "reminder"])
-def test_a_watchdog_item_is_notified_on_desktop_and_as_a_github_issue_once(home, kind):  # AC-271.6
-    item = {"id": f"{kind}:{SLUG}:x", "kind": kind, "stage": "Build", "since": "2026-12-21T08:00:00Z",
-            "object": {"type": "dispatch", "repo": SLUG}, "reason": f"{kind}: the one line", "detail": "more", "command": "cplat dispatch status",
-            "cwd_repo": SLUG}
+def test_idle_and_slow_are_notified_on_desktop_and_as_a_github_issue_once_and_a_reminder_on_the_desktop_only(home):  # AC-271.13
+    def make(kind):
+        return {"id": f"{kind}:{SLUG}:x", "kind": kind, "stage": "Build", "since": "2026-12-21T08:00:00Z",
+                "object": {"type": "dispatch", "repo": SLUG}, "reason": f"{kind}: the one line", "detail": "more",
+                "command": "cplat dispatch status", "cwd_repo": SLUG}
     cfg = notify_config.load()
     for _ in range(2):
-        notify.process(cfg, {"needs": {"items": [item]}}, dn.notify_path(SLUG), kinds=(kind,))
-    assert [t for t, _ in home.desktop] == [f"{kind}: the one line"]
+        for kind in ("idle", "slow", "reminder"):
+            notify.process(cfg, {"needs": {"items": [make(kind)]}}, dn.notify_path(SLUG), kinds=(kind,))
+    assert [t for t, _ in home.desktop] == ["idle: the one line", "slow: the one line", "reminder: the one line"]
     created = [c for c in home.gh_calls if c[:2] == ["issue", "create"]]
-    assert len(created) == 1 and f"{kind}: the one line" in created[0]
+    assert ["idle: the one line" in c or "slow: the one line" in c for c in created] == [True, True]
+    assert not [c for c in created if "reminder: the one line" in c]
 
 
-@pytest.mark.parametrize("event", ["idle", "slow", "reminder"])
-def test_each_watchdog_event_can_be_set_in_notify_yaml(home, event):  # AC-271.6
-    home.config.write_text(yaml.safe_dump({"events": {event: {"github": "off", "slack": "off", "email": "digest", "desktop": "off"}}}))
-    cells = notify_config.cells_for(notify_config.load(), event, "platform")
-    assert cells["github"] == "off" and cells["email"] == "digest" and cells["desktop"] == "off"
+def test_each_watchdog_event_can_be_set_in_notify_yaml_and_a_reminder_not_for_github(home):  # AC-271.13
+    for event in ("idle", "slow", "reminder"):
+        home.config.write_text(yaml.safe_dump({"events": {event: {"github": "off", "slack": "off", "email": "digest", "desktop": "off"}}}))
+        cells = notify_config.cells_for(notify_config.load(), event, "platform")
+        assert cells["github"] == "off" and cells["email"] == "digest" and cells["desktop"] == "off"
+    home.config.write_text(yaml.safe_dump({"events": {e: {"github": "instant"} for e in ("idle", "slow", "reminder")}}))
+    cfg = notify_config.load()
+    assert [notify_config.cells_for(cfg, e, "platform")["github"] for e in ("idle", "slow", "reminder")] == ["instant", "instant", "off"]
 
 
-def test_a_platform_repo_escalation_is_desktop_only_at_first_and_its_reminder_reaches_github(home):  # AC-271.6
+@pytest.mark.parametrize("shape", [None, "platform"])
+def test_an_explicit_reminder_github_instant_still_gives_no_github_cell(home, shape):  # AC-271.13
+    home.config.write_text("events:\n  reminder:\n    github: instant\n    slack: instant\n")
+    cells = notify_config.cells_for(notify_config.load(), "reminder", shape)
+    assert cells["github"] == "off" and cells["slack"] == "instant" and cells["desktop"] == "instant"
+
+
+def test_a_platform_repo_escalation_is_desktop_only_at_first_and_so_is_its_reminder(home):  # AC-271.13
     need = escalation(since="2026-12-21T08:30:00Z")
     need["object"]["shape"] = "platform"
     doc = {"items": [need], "unavailable": []}
@@ -528,7 +540,7 @@ def test_a_platform_repo_escalation_is_desktop_only_at_first_and_its_reminder_re
     home.now = at(11, 0)
     dn.notify_pass(home.repo, SLUG, doc)
     reminder = "reminder 1: 265-some-spec waits for you since 2026-12-21 08:30 (2.5 h)"
-    assert created() == [reminder]
+    assert created() == []
     assert [t for t, _ in home.desktop][-1] == reminder
 
 

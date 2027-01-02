@@ -16,6 +16,7 @@ import tempfile
 from pathlib import Path
 
 import core
+import gate_refresh
 import gate_restamp
 import land_merge
 import land_specfiles
@@ -283,19 +284,23 @@ def _restamp_reason(spec_id: str, since: str) -> str:
 
 def _settle(repo: Path, st: dict, sp: specmod.Spec, *, pr: str, paths: list[str], theirs: list[str], pre: str, base: str,
             count: int, own: str, branch: str) -> tuple[int, list[str]]:
-    """AC-266.9: only paths taken from main conflict, so no task is reopened: merge main, restamp, back to `land`."""
+    """AC-298.9: only paths taken from main conflict, so no task is reopened: merge main, refresh the gate samples, back to
+    `land`. Exit 3 of the refresh stops the run; exit 1 is a defect of the branch (the land re-plan stays pending)."""
     manifest = gate_restamp.MANIFEST in theirs
     note = ""
     try:
         land_merge.merge_base_into(repo, base, ship.run, label=branch, take_theirs=tuple(theirs), own_spec=own)
         if manifest:
-            ok, got = gate_restamp.restamp(repo, base, _restamp_reason(sp.id, base))
-            if not ok:
+            out = gate_refresh.refresh(repo, since=base, reason=_restamp_reason(sp.id, base))
+            if out.code == 3:
                 _git(repo, "reset", "-q", "--hard", pre)
-                first = got[0] if got else "the restamp was refused"
-                return 4, [_stop(repo, f"{pr} conflicts with main in {gate_restamp.MANIFEST}: the gate samples need a real "
-                                       f"capture: {first}")]
-            note = f"; {got[0]}" if got else ""
+                return 4, [_stop(repo, f"{pr} conflicts with main in {gate_restamp.MANIFEST}: cannot capture here: "
+                                       f"{out.reason}")]
+            if out.code != 0:
+                _git(repo, "reset", "-q", "--hard", pre)
+                return 1, [*out.lines, f"DEFECT: the gate samples could not be captured for {pr}; fix it, then run "
+                                       f"cplat component build replan-land {sp.number} again"]
+            note = f"; {out.lines[-1]}" if out.lines else ""
     except (land_merge.Unresolvable, PlatformError) as e:
         _git(repo, "reset", "-q", "--hard", pre, check=False)
         return 4, [_stop(repo, f"{pr} conflicts with main in {_paths_text(paths)}; merging main ({replan.short(base)}) "
@@ -396,7 +401,7 @@ def start(repo: Path, spec_ref: str) -> tuple[int, list[str]]:
     lines = notes + [f"LAND RE-PLAN {sp.id}: {pr} conflicts with main ({replan.short(base)}) in {_paths_text(paths)}"]
     lines += [f"REOPENED {t}: {_paths_text(owned[t])}" for t in order]
     lines += [f"UNASSIGNED {p}: no task lists it; the architect adds it to the files of exactly one task" for p in unassigned]
-    lines += [f"TAKEN FROM MAIN {p}: the gate samples are restamped after the reopened tasks" for p in theirs]
+    lines += [f"TAKEN FROM MAIN {p}: the gate samples are refreshed after the reopened tasks" for p in theirs]
     lines.append(f"NEXT: the architect in re-plan mode with `cplat component build state {sp.number}`, "
                  f"then `cplat component build replan-commit {sp.number}`")
     return 0, lines
@@ -504,8 +509,8 @@ def commit_land(repo: Path, sp: specmod.Spec, pend: dict[str, dict]) -> tuple[in
 
 
 def after_task(repo: Path, sp: specmod.Spec) -> tuple[int, list[str]]:
-    """`cplat component build resolved`: once every task of a planned land re-plan is done, restamp the gate samples
-    (AC-266.9). Exit 4 and a `STOPPED:` line when the restamp is refused."""
+    """`cplat component build resolved`: once every task of a planned land re-plan is done, refresh the gate samples
+    (AC-298.9). Exit 4 and a `STOPPED:` line when the refresh exits 3, exit 1 and `DEFECT:` when it exits 1."""
     lr = current(repo) or {}
     base = str(lr.get("restamp") or "")
     if lr.get("state") != "planned" or not base:
@@ -514,13 +519,15 @@ def after_task(repo: Path, sp: specmod.Spec) -> tuple[int, list[str]]:
     ids = set(lr.get("tasks") or [])
     if any(not t.get("done") for t in replan._tasks(fresh) if t.get("id") in ids):
         return 0, []
-    ok, got = gate_restamp.restamp(repo, base, _restamp_reason(sp.id, base))
-    if not ok:
-        pr = lr.get("pr") or "the PR"
-        first = got[0] if got else "the restamp was refused"
-        return 4, [_stop(repo, f"{pr} conflicts with main in {gate_restamp.MANIFEST}: the gate samples need a real "
-                               f"capture: {first}")]
+    out = gate_refresh.refresh(repo, since=base, reason=_restamp_reason(sp.id, base))
+    pr = lr.get("pr") or "the PR"
+    if out.code == 3:
+        return 4, [_stop(repo, f"{pr} conflicts with main in {gate_restamp.MANIFEST}: cannot capture here: {out.reason}")]
+    if out.code != 0:
+        task = sorted(ids)[-1] if ids else "<task>"
+        return 1, [*out.lines, f"DEFECT: the gate samples could not be captured for {pr}; fix it, then run "
+                               f"cplat component build resolved {sp.number} {task} again"]
     st = ship.require_state(repo)
     st[KEY] = {k: v for k, v in (st.get(KEY) or {}).items() if k != "restamp"}
     ship.save_state(repo, st)
-    return 0, got
+    return 0, out.lines
