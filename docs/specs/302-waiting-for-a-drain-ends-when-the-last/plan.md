@@ -38,6 +38,7 @@ tasks:
     covers: [AC-302.1, AC-302.2, AC-302.3, AC-302.4]
     parallel_safe: true
     depends_on: [t1, t2]
+    done: true
 ---
 
 # Plan — 302 Waiting for a drain ends when the last unit has ended
