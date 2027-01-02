@@ -17,7 +17,6 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [224-a-merge-queue-tests-ready-e2e-changes](specs/224-a-merge-queue-tests-ready-e2e-changes/spec.md) — A merge queue tests ready e2e changes together | P1 | approved | 8 |  |
 | [259-workers-without-http-and-migrations](specs/259-workers-without-http-and-migrations/spec.md) — Workers without HTTP and migrations before rollout | P1 | approved | 10 |  |
 | [283-events-and-status-show-state-changes-and](specs/283-events-and-status-show-state-changes-and/spec.md) — Events and status show state changes and progress | P1 | approved | 11 |  |
-| [287-failed-benchmark-and-journey-runs-get-a](specs/287-failed-benchmark-and-journey-runs-get-a/spec.md) — Failed benchmark and journey runs get a transcript review | P1 | approved | 8 |  |
 | [290-each-release-audits-the-reader-pages](specs/290-each-release-audits-the-reader-pages/spec.md) — Each release audits the reader pages against its changes | P1 | approved | 8 |  |
 | [291-benchmark-runs-compare-plain-light-and](specs/291-benchmark-runs-compare-plain-light-and/spec.md) — Benchmark runs compare plain, light and full setups | P1 | approved | 13 |  |
 | [302-waiting-for-a-drain-ends-when-the-last](specs/302-waiting-for-a-drain-ends-when-the-last/spec.md) — Waiting for a drain ends when the last unit has ended | P1 | approved | 6 | #1762 |
@@ -270,6 +269,7 @@ Items specified in the PRD but not built are listed after the table, so the gaps
 | [284-planted-instructions-in-untrusted-text](specs/284-planted-instructions-in-untrusted-text/spec.md) — Planted instructions in untrusted text are measured | P1 | done | 9 |  |
 | [285-a-session-that-read-a-secret-cannot](specs/285-a-session-that-read-a-secret-cannot/spec.md) — A session that read a secret cannot publish | P1 | done | 8 |  |
 | [286-benchmark-runs-are-graded-by-hidden](specs/286-benchmark-runs-are-graded-by-hidden/spec.md) — Benchmark runs are graded by hidden tests | P1 | done | 9 |  |
+| [287-failed-benchmark-and-journey-runs-get-a](specs/287-failed-benchmark-and-journey-runs-get-a/spec.md) — Failed benchmark and journey runs get a transcript review | P1 | done | 8 |  |
 | [289-feature-prs-state-their-docs-and-e2e-doc](specs/289-feature-prs-state-their-docs-and-e2e-doc/spec.md) — Feature PRs state their docs and e2e doc samples run | P1 | done | 8 |  |
 | [292-one-session-builds-a-single-repo-change](specs/292-one-session-builds-a-single-repo-change/spec.md) — One session builds a single-repo change, as an option | P1 | done | 11 |  |
 | [294-the-one-session-fault-check-tries-every](specs/294-the-one-session-fault-check-tries-every/spec.md) — The one-session fault check tries every fault it can | P1 | done | 6 |  |

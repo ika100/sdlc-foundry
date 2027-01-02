@@ -416,6 +416,9 @@ def _index(rep: dict, side: str = "current") -> dict:
         put(f"reruns.check{c['rank']}", c["count"][side])
     for shape, f in rep["repos"]["by_shape"].items():
         put(f"repos.{shape}", f[side])
+    for k, f in ((rep.get("failure_causes") or {}).get("classes") or {}).items():   # spec 287; older report.json files have none
+        if side == "previous" or (k != UNKNOWN and f["current"] >= 3):
+            put(f"failure_causes.{k}", f[side])
     if side == "current":
         for i in rep["issues"]:
             put(f"issues.#{i['number']}", i["occurrences_week"])
@@ -464,6 +467,8 @@ def build(records: list[dict], *, auto_issues: list[dict], open_issues: list[dic
         rep["suite_time"] = suite_time
     if flaky is not None:
         rep["flaky"] = flaky
+    import retro_causes    # retro_causes reads the week helpers of this module
+    rep["failure_causes"] = retro_causes.section(records, followups or [], week)
     rep["spec_corrections"] = runs_report.aggregate_corrections(cur, followups or [])
     rep["frozen_test_recorded_approvals"] = runs_report.aggregate_recorded_approvals(cur, followups or [], (start, end))
     rep["model_changes"] = model_ids.changes(records, start, end)
@@ -487,7 +492,11 @@ def private_names(report: dict) -> dict[str, str]:
 
 def leaks(text: str, report: dict) -> list[str]:
     """The private names still in `text`, matched as `autoissue.scrub` replaces them: not inside a longer name or run id."""
-    return [n for n in private_names(report) if n and re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", text, flags=re.I)]
+    found = [n for n in private_names(report) if n and re.search(rf"(?<![\w-]){re.escape(n)}(?![\w-])", text, flags=re.I)]
+    if report.get("failure_causes"):            # spec 287: a review finding, evidence pointer or session id
+        import retro_causes
+        found += [label for label, t in retro_causes.private_texts(report["failure_causes"]) if retro_causes.occurs(t, text)]
+    return found
 
 
 # ---------------- rendering ----------------
@@ -619,6 +628,10 @@ def _render(report: dict, proposals_md: str | None, public: bool) -> str:
             for x in e["reasons"]:
                 label = f"reason {x['rank']}" if public else x["reason"]
                 out.append(f"  {x['rank']}. {label} — {x['stops']} stop(s) in {x['runs']} run(s), {_d(x['duration_s'])} waiting ({', '.join(x['run_ids'])})")
+
+    if r.get("failure_causes") is not None:       # spec 287; older report.json files have none
+        import retro_causes
+        out.append(retro_causes.render(r["failure_causes"], public).rstrip("\n"))
 
     out.append("## Reruns")
     if "runs" in nd:

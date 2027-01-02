@@ -24,6 +24,7 @@ import runs
 import runs_bench_grade
 import runs_journey
 import runs_report
+import runs_review
 import runs_usage
 import runs_usage_report
 import settings
@@ -596,10 +597,15 @@ def main(argv: list[str]) -> int:
     tasks = json.loads((BENCH_DIR / "tasks.json").read_text())
     task = tasks["workflows"][ns.workflow]
     if ns.repeat is None:
-        return run_once(ns, tasks, task).code
+        single = run_once(ns, tasks, task)
+        if line := runs_review.after(single.run_id):   # spec 287
+            print(line)
+        return single.code
     results = []
     for _ in range(ns.repeat):
         results.append(run_once(ns, tasks, task))
+        if line := runs_review.after(results[-1].run_id):   # spec 287
+            print(line)
     print(bench_trials.repeat_line(ns.workflow, [r.outcome for r in results], [r.tokens for r in results if r.tokens]))
     return 0 if all(r.outcome == "done" for r in results) else 1
 

@@ -74,6 +74,7 @@ import escalation_rules
 import preflight
 import run_slot
 import runs as runlog
+import runs_review
 import settings
 import loopguard
 import ship
@@ -698,6 +699,7 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
     state_fields = {"coordinator_model": model, "coordinator_model_source": source}
     options = budget.parse_options(ns.budget)
     rid = runlog.start("headless", repo=runlog.repo_slug(repo), mode="headless")
+    review_id = rid                     # spec 287: the except path resets rid, the review still needs the run
     dispatch_unit = os.environ.get("CPLAT_DISPATCH_UNIT") or None
     dispatch_record = {"unit": dispatch_unit, "run_id": rid, "pid": os.getpid(),
                        "started_at": clock().isoformat(timespec="seconds"), "ended_at": None}
@@ -781,6 +783,8 @@ def _main(argv: list[str], stack: contextlib.ExitStack) -> int:
                 cause = state.get("cause") or escalation_rules.resolve(None, state["result"]).cause
             write_dispatch_result({**dispatch_record, "ended_at": clock().isoformat(timespec="seconds"), "result": state["result"],
                                    "stop_reason": reason, "outcome": outcome, "cause": cause, "message": state.get("message"), "code": state["code"], "tokens": tokens, "cost_usd": cost})
+        if not os.environ.get("CPLAT_BENCHMARK") and (line := runs_review.after(review_id)):   # spec 287
+            print(line, flush=True)
 
 
 def stop_of(result: str, code: int) -> tuple[str, str]:
